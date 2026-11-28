@@ -48,13 +48,13 @@ export function SiteHeader() {
         scrolled ? 'border-border shadow-[0_6px_20px_-12px_oklch(0_0_0/0.18)]' : 'border-transparent'
       )}
     >
-      <div className="mx-auto flex h-18 max-w-7xl items-center gap-6 px-4 sm:px-8 xl:gap-10">
+      <div className="mx-auto flex h-18 max-w-7xl items-center gap-6 px-4 sm:px-8">
         <Link href="/" className="flex flex-shrink-0 items-center gap-2.5" aria-label={`${APP_NAME} home`}>
           <LogoMark size={44} className="transition-transform duration-500 hover:rotate-[30deg] motion-reduce:transition-none" />
           <span className="font-display text-[1.375rem] leading-none tracking-[-0.01em] sm:text-[1.6rem]">{APP_NAME.replace(/\s+/g, '')}</span>
         </Link>
 
-        <Suspense fallback={<nav className="hidden flex-1 md:block" />}>
+        <Suspense fallback={<nav className="hidden flex-1 lg:block" />}>
           <MainNav />
         </Suspense>
 
@@ -73,7 +73,7 @@ export function SiteHeader() {
           <button
             type="button"
             onClick={() => setMenuOpen(true)}
-            className="grid size-10 place-items-center rounded-full text-foreground transition-colors hover:bg-muted md:hidden"
+            className="grid size-10 place-items-center rounded-full text-foreground transition-colors hover:bg-muted lg:hidden"
             aria-label="Menu"
             aria-expanded={menuOpen}
           >
@@ -111,8 +111,8 @@ function matchesQuery(href: string, pathname: string, params: URLSearchParams) {
 function MainNav() {
   const isActive = useIsActive();
   return (
-    <nav aria-label="Main" className="hidden flex-1 md:block">
-      <ul className="flex items-center gap-0.5 lg:gap-1.5">
+    <nav aria-label="Main" className="hidden flex-1 lg:block">
+      <ul className="flex items-center gap-0.5 xl:gap-1.5">
         {FRONTEND_NAV_LINKS.map((link) => {
           const active = isActive(link.href);
           return (
@@ -120,7 +120,7 @@ function MainNav() {
               <Link
                 href={link.href}
                 aria-current={active ? 'page' : undefined}
-                className="group relative inline-flex h-10 items-center whitespace-nowrap rounded-full px-2.5 text-[0.9375rem] font-medium lg:px-3"
+                className="group relative inline-flex h-10 items-center whitespace-nowrap rounded-full px-2.5 text-[0.9375rem] font-medium xl:px-3"
               >
                 <span className="relative">
                   {link.label}
@@ -155,7 +155,7 @@ function HeaderSearch({ className, autoFocus }: { className?: string; autoFocus?
         placeholder="Search recipes"
         aria-label="Search recipes"
         autoFocus={autoFocus}
-        className="h-10 w-full rounded-full border border-transparent bg-muted pl-10 pr-4 text-[0.9375rem] placeholder:text-muted-foreground transition-colors hover:border-border focus:border-transparent focus:bg-card focus:outline-none focus:ring-2 focus:ring-primary xl:w-56 [&::-webkit-search-cancel-button]:hidden"
+        className="h-10 w-full rounded-full border border-transparent bg-muted pl-10 pr-4 text-[0.9375rem] placeholder:text-muted-foreground transition-colors hover:border-border focus:border-transparent focus:bg-card focus:outline-none focus:ring-2 focus:ring-primary xl:w-40 [&::-webkit-search-cancel-button]:hidden"
       />
     </form>
   );
@@ -195,7 +195,7 @@ function RecipeBoxLink() {
     <Link
       href={href}
       className={cn(
-        'inline-flex h-10 items-center gap-2 rounded-full px-2.5 text-[0.9375rem] font-medium transition-colors hover:bg-muted sm:px-3.5',
+        'inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full px-2.5 text-[0.9375rem] font-medium transition-colors hover:bg-muted sm:px-3.5',
         isLoading && 'invisible'
       )}
       aria-label="Your recipe box"
@@ -232,13 +232,13 @@ function AccountControl() {
   const isStaff = useIsStaff(user?.id);
 
   // Fixed-size slot so nothing moves when the sign-in check finishes
-  if (isLoading) return <span className="hidden size-10 md:block" aria-hidden="true" />;
+  if (isLoading) return <span className="hidden size-10 lg:block" aria-hidden="true" />;
 
   if (!user) {
     return (
       <Link
         href={pathname && pathname !== '/' ? `/login?next=${encodeURIComponent(pathname)}` : '/login?next=%2F'}
-        className="hidden h-10 items-center rounded-full px-3.5 text-[0.9375rem] font-medium transition-colors hover:bg-muted md:inline-flex"
+        className="hidden h-10 items-center whitespace-nowrap rounded-full px-3.5 text-[0.9375rem] font-medium transition-colors hover:bg-muted lg:inline-flex"
       >
         Sign in
       </Link>
@@ -252,7 +252,7 @@ function AccountControl() {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="hidden size-10 place-items-center rounded-full bg-primary font-display text-lg text-primary-foreground ring-offset-2 ring-offset-background transition hover:ring-2 hover:ring-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring md:grid"
+          className="hidden size-10 place-items-center rounded-full bg-primary font-display text-lg text-primary-foreground ring-offset-2 ring-offset-background transition hover:ring-2 hover:ring-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:grid"
           aria-label="Your account"
         >
           {initial}

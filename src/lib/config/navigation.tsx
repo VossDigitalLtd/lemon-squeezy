@@ -51,6 +51,8 @@ export const FRONTEND_NAV_LINKS: AccountNavLink[] = [
   { href: '/recipes', label: 'Recipes' },
   { href: '/recipes?time=30', label: 'Quick meals' },
   { href: '/recipes?cuisine=cypriot', label: 'Cypriot' },
+  // Seasonal: take out after Christmas, or swap for the next seasonal collection
+  { href: '/recipes?season=christmas', label: 'Christmas' },
   { href: '/what-we-having', label: 'What We Having?' },
 ];
 
