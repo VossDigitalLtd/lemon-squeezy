@@ -96,6 +96,7 @@ function emptyFormData(): RecipeFormData {
     course_category_ids: [],
     cuisine_category_ids: [],
     dietary_category_ids: [],
+    season_category_ids: [],
     accompanying_recipe_ids: [],
   };
 }
@@ -123,6 +124,8 @@ interface RecipeFormProps {
     courses: Category[];
     cuisines: Category[];
     dietaries: Category[];
+    /** Seasonal collections, e.g. Christmas */
+    seasons?: Category[];
   };
 }
 
@@ -366,9 +369,9 @@ export default function RecipeForm({ recipe, categories }: RecipeFormProps) {
 
   // ── Category toggles ──
 
-  function toggleCategory(key: 'course_category_ids' | 'cuisine_category_ids' | 'dietary_category_ids', id: string) {
+  function toggleCategory(key: 'course_category_ids' | 'cuisine_category_ids' | 'dietary_category_ids' | 'season_category_ids', id: string) {
     setForm((prev) => {
-      const ids = prev[key];
+      const ids = prev[key] ?? [];
       return {
         ...prev,
         [key]: ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id],
@@ -871,6 +874,12 @@ export default function RecipeForm({ recipe, categories }: RecipeFormProps) {
           categories={categories.dietaries}
           selectedIds={form.dietary_category_ids}
           onToggle={(id) => toggleCategory('dietary_category_ids', id)}
+        />
+        <CategoryPicker
+          label="Seasonal"
+          categories={categories.seasons ?? []}
+          selectedIds={form.season_category_ids ?? []}
+          onToggle={(id) => toggleCategory('season_category_ids', id)}
         />
       </Section>
 

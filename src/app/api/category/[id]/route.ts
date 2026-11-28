@@ -13,6 +13,10 @@ function parseUpdate(body: Record<string, unknown>): CategoryUpdate | string {
     if (typeof body.title !== 'string' || !body.title.trim()) return 'Title is required';
     update.title = body.title;
   }
+  if ('intro' in body) {
+    if (typeof body.intro !== 'string') return 'intro must be a string';
+    update.intro = body.intro;
+  }
   if ('page_label' in body) {
     if (body.page_label !== null && typeof body.page_label !== 'string') return 'page_label must be a string or null';
     update.page_label = (body.page_label as string | null)?.trim() || null;

@@ -9,6 +9,7 @@ import { UNIT_KEYS, type UnitKey } from '@/lib/units';
 import { mcpUser } from './auth';
 import { TRASH_DAYS } from '@/lib/trash';
 import { REST_TYPES, restWhen } from '@/lib/rest';
+import { downloadPhoto, preparePhoto, storePhoto } from './photo';
 import type { Category, CategoryType, Ingredient, IngredientGroup, MethodGroup, Recipe, RecipeFormData, RecipeStatus } from '@/types/recipe';
 
 /**
@@ -29,7 +30,9 @@ export const MCP_INSTRUCTIONS = `Lemon Squeezy is a UK recipe website. These too
 - Describe each change in update_recipe's summary, in a few words; it's shown in the History.
 - New recipes from create_recipe are drafts. Publish one with set_recipe_status only when asked to; archive takes a recipe off the site without deleting it.
 - delete_recipe moves a recipe to the Trash, where it can be restored in the admin for ${TRASH_DAYS} days; prefer archiving unless the person wants it deleted.
-- Photos and emptying the Trash are done in the admin, not here.`;
+- Seasonal collections (e.g. Christmas) are categories of type season, each with its own page and introduction. Create or edit one with save_seasonal_category, and add recipes to it with update_recipe's categories.season: send only season, so the recipe's other categories stay as they are. Course, cuisine and dietary categories are managed in the admin.
+- set_recipe_photo makes a photo the recipe's main image, replacing any photo it has (the old one stays in the History). In ChatGPT, pass the photo the person attached in the chat as photo; otherwise pass a public https image link as image_url. Only use a photo the person gives you.
+- Emptying the Trash, and focal points of photos, are done in the admin, not here.`;
 
 const UNITS = UNIT_KEYS as [UnitKey, ...UnitKey[]];
 
@@ -50,8 +53,9 @@ const categoriesSchema = z
     course: z.array(z.string()).optional(),
     cuisine: z.array(z.string()).optional(),
     dietary: z.array(z.string()).optional(),
+    season: z.array(z.string()).optional().describe('Seasonal collections, e.g. ["Christmas"]'),
   })
-  .describe('Category titles or uids from list_categories (a page_label works too); each type you send replaces that type');
+  .describe('Category titles or uids from list_categories (a page_label works too). Each type you send replaces that type only: send just season to change seasonal collections and leave course, cuisine and dietary as they are');
 const restPeriodsSchema = z
   .array(
     z.object({
@@ -177,6 +181,7 @@ function forChat(recipe: Recipe, origin: string) {
       course: recipe.course_categories.map((c) => c.title),
       cuisine: recipe.cuisine_categories.map((c) => c.title),
       dietary: recipe.dietary_categories.map((c) => c.title),
+      season: recipe.season_categories.map((c) => c.title),
     },
     accompanying_recipes: recipe.accompanying_recipes.map((r) => ({ uid: r.uid, title: r.title, status: r.status })),
     has_photo: !!recipe.feature_image_path,
@@ -193,14 +198,19 @@ async function findRecipe(ref: string, client: SupabaseClient): Promise<Recipe |
 /** Category titles or uids → ids, or an error naming the valid ones */
 async function resolveCategories(
   wanted: NonNullable<RecipeChanges['categories']>,
-  current: Pick<RecipeFormData, 'course_category_ids' | 'cuisine_category_ids' | 'dietary_category_ids'>,
+  current: Pick<RecipeFormData, 'course_category_ids' | 'cuisine_category_ids' | 'dietary_category_ids' | 'season_category_ids'>,
   client: SupabaseClient
 ): Promise<{ ids: typeof current } | { error: string }> {
   const all = await CategoryService.getAllGrouped(client);
   if (!all.success || !all.data) return { error: 'Could not load the categories' };
-  const byType: Record<CategoryType, Category[]> = { course: all.data.courses, cuisine: all.data.cuisines, dietary: all.data.dietaries };
+  const byType: Record<CategoryType, Category[]> = {
+    course: all.data.courses,
+    cuisine: all.data.cuisines,
+    dietary: all.data.dietaries,
+    season: all.data.seasons,
+  };
   const ids = { ...current };
-  for (const type of ['course', 'cuisine', 'dietary'] as const) {
+  for (const type of ['course', 'cuisine', 'dietary', 'season'] as const) {
     const names = wanted[type];
     if (!names) continue;
     const found: string[] = [];
@@ -343,16 +353,29 @@ export function registerRecipeTools(server: McpServer) {
     {
       title: 'List categories',
       description:
-        'The course, cuisine and dietary categories recipes can be filed under. A page_label is the name shown on recipe pages instead of the title (e.g. Cypriot shows as "From a Cypriot kitchen"); either name can be used.',
+        'The course, cuisine, dietary and seasonal (e.g. Christmas) categories recipes can be filed under, with each one\'s page link. A page_label is the name shown on recipe pages instead of the title (e.g. Cypriot shows as "From a Cypriot kitchen"); either name can be used. intro is the introduction at the top of the category\'s page.',
       inputSchema: z.object({}),
       annotations: readOnly,
       _meta,
     },
-    async () => {
+    async (_input, ctx) => {
       const result = await CategoryService.getAllGrouped(reader());
       if (!result.success || !result.data) return fail('Could not load the categories');
-      const list = (cats: Category[]) => cats.map((c) => ({ uid: c.uid, title: c.title, ...(c.page_label ? { page_label: c.page_label } : {}) }));
-      return text({ course: list(result.data.courses), cuisine: list(result.data.cuisines), dietary: list(result.data.dietaries) });
+      const origin = siteUrl(ctx.http?.req);
+      const list = (cats: Category[]) =>
+        cats.map((c) => ({
+          uid: c.uid,
+          title: c.title,
+          url: `${origin}/recipes?${c.type}=${c.uid}`,
+          ...(c.page_label ? { page_label: c.page_label } : {}),
+          ...(c.intro?.trim() ? { intro: c.intro.trim() } : {}),
+        }));
+      return text({
+        course: list(result.data.courses),
+        cuisine: list(result.data.cuisines),
+        dietary: list(result.data.dietaries),
+        season: list(result.data.seasons),
+      });
     }
   );
 
@@ -403,7 +426,7 @@ export function registerRecipeTools(server: McpServer) {
     'create_recipe',
     {
       title: 'Create a recipe',
-      description: 'Add a new recipe as a draft (not on the site). Publish it with set_recipe_status when asked; add a photo in the admin.',
+      description: 'Add a new recipe as a draft (not on the site). Publish it with set_recipe_status when asked; add a photo with set_recipe_photo.',
       inputSchema: z.object({
         title: z.string().min(1),
         ...recipeFields,
@@ -438,6 +461,7 @@ export function registerRecipeTools(server: McpServer) {
         course_category_ids: [],
         cuisine_category_ids: [],
         dietary_category_ids: [],
+        season_category_ids: [],
         accompanying_recipe_ids: [],
       };
       if (!blank.uid) return fail('The title needs some letters or numbers');
@@ -448,7 +472,7 @@ export function registerRecipeTools(server: McpServer) {
       if (!result.success || !result.data) return fail(result.error || 'Saving failed');
       return text({
         created: true,
-        note: 'Saved as a draft: not on the site yet. Publish it with set_recipe_status when asked. It has no photo yet.',
+        note: 'Saved as a draft: not on the site yet. Publish it with set_recipe_status when asked. It has no photo yet: add one with set_recipe_photo.',
         recipe: forChat(result.data, siteUrl(ctx.http?.req)),
       });
     }
@@ -486,6 +510,125 @@ export function registerRecipeTools(server: McpServer) {
       });
       if (!result.success || !result.data) return fail(result.error || 'Saving failed');
       return text({ saved: true, note: STATUS_NOTE[status], title: result.data.title, url: `${siteUrl(ctx.http?.req)}/${result.data.uid}` });
+    }
+  );
+
+  server.registerTool(
+    'save_seasonal_category',
+    {
+      title: 'Create or edit a seasonal collection',
+      description:
+        'Create a seasonal collection (a category of type season, e.g. "Christmas", "Summer barbecues"), or change one\'s name or introduction. Its page is /recipes?season=<uid>, headed "<title> recipes" with the introduction under it. Add recipes to it with update_recipe (categories.season).',
+      inputSchema: z.object({
+        category: z
+          .string()
+          .optional()
+          .describe('To edit an existing seasonal collection: its uid or title from list_categories. Leave out to create a new one.'),
+        title: z.string().min(1).max(60).optional().describe('The name, e.g. "Christmas" (the page heading adds "recipes"). Required when creating.'),
+        intro: z.string().max(600).optional().describe('One or two sentences shown at the top of its page; "" removes it'),
+      }),
+      annotations: writes,
+      _meta,
+    },
+    async ({ category, title, intro }, ctx) => {
+      const user = mcpUser(ctx.http?.authInfo);
+      if (!user) return fail('Not signed in');
+      const admin = createAdminClient();
+      const origin = siteUrl(ctx.http?.req);
+      const shown = (c: Category) => ({ uid: c.uid, title: c.title, intro: c.intro ?? '', url: `${origin}/recipes?season=${c.uid}` });
+
+      if (!category) {
+        if (!title?.trim()) return fail('A new seasonal collection needs a title.');
+        const created = await CategoryService.createCategory(admin, { type: 'season', uid: '', title, intro: intro ?? '' });
+        if (!created.success || !created.data) return fail(created.error || 'Could not create it');
+        return text({ created: true, category: shown(created.data), note: 'Empty so far: add recipes with update_recipe (categories.season).' });
+      }
+
+      const all = await CategoryService.getAllGrouped(reader());
+      if (!all.success || !all.data) return fail('Could not load the categories');
+      const n = category.trim().toLowerCase();
+      const existing = all.data.seasons.find((c) => c.uid === n || c.title.toLowerCase() === n);
+      if (!existing) {
+        return fail(`No seasonal collection "${category}". Seasonal collections: ${all.data.seasons.map((c) => c.title).join(', ') || 'none yet'}.`);
+      }
+      if (title === undefined && intro === undefined) return fail('Send a new title or intro to change.');
+      const updated = await CategoryService.updateCategory(admin, existing.id, {
+        ...(title !== undefined ? { title } : {}),
+        ...(intro !== undefined ? { intro } : {}),
+      });
+      if (!updated.success || !updated.data) return fail(updated.error || 'Could not save it');
+      return text({ saved: true, category: shown(updated.data) });
+    }
+  );
+
+  server.registerTool(
+    'set_recipe_photo',
+    {
+      title: 'Set a recipe\'s photo',
+      description:
+        'Make a photo the recipe\'s main image, replacing any photo it has. In ChatGPT, pass the photo the person attached in the chat as photo. Otherwise pass image_url, a public https link to the image. The photo is resized and its location data removed. The previous photo stays in the recipe History.',
+      inputSchema: z.object({
+        recipe: z.string().describe('The recipe uid, id or page link'),
+        photo: z
+          .object({
+            download_url: z.string(),
+            file_id: z.string(),
+            mime_type: z.string().optional(),
+            file_name: z.string().optional(),
+          })
+          .optional()
+          .describe('The photo attached in the chat'),
+        image_url: z.string().optional().describe('Or a public https link to the image'),
+        alt: z
+          .string()
+          .max(200)
+          .optional()
+          .describe('A short description of the photo for screen readers, e.g. "Golden roast potatoes in a tray"; defaults to the recipe title'),
+      }),
+      annotations: writes,
+      _meta: { ..._meta, 'openai/fileParams': ['photo'] },
+    },
+    async ({ recipe: ref, photo, image_url, alt }, ctx) => {
+      const user = mcpUser(ctx.http?.authInfo);
+      if (!user) return fail('Not signed in');
+      const source = photo?.download_url ?? image_url;
+      if (!source) return fail('Send the photo (attach it in the chat) or an image_url.');
+
+      const client = reader(ctx.http?.authInfo?.token);
+      const recipe = await findRecipe(ref, client);
+      if (!recipe) return fail(`No recipe "${ref}". Use search_recipes to find it.`);
+
+      const downloaded = await downloadPhoto(source);
+      if (typeof downloaded === 'string') return fail(downloaded);
+      const prepared = await preparePhoto(downloaded);
+      if (typeof prepared === 'string') return fail(prepared);
+
+      const admin = createAdminClient();
+      const path = await storePhoto(admin, prepared.data);
+      if (typeof path !== 'string') return fail(path.error);
+
+      const replacing = !!recipe.feature_image_path;
+      const result = await RecipeService.updateRecipe(
+        admin,
+        recipe.id,
+        {
+          ...recipeToFormData(recipe),
+          feature_image_path: path,
+          feature_image_alt: alt?.trim() || recipe.title,
+          // A new photo starts centred; the focal point can be set in the admin
+          feature_image_focus_x: null,
+          feature_image_focus_y: null,
+        },
+        { source: user.source, userId: user.userId, summary: replacing ? 'Replaced the photo' : 'Added a photo' }
+      );
+      if (!result.success || !result.data) return fail(result.error || 'Saving failed');
+      return text({
+        saved: true,
+        note: `${replacing ? 'Photo replaced' : 'Photo added'} (${prepared.width}×${prepared.height}). ${STATUS_NOTE[result.data.status]}${
+          replacing ? ' The previous photo is in the recipe History.' : ''
+        } To choose which part stays in view when it's cropped, set the focal point in the admin.`,
+        recipe: forChat(result.data, siteUrl(ctx.http?.req)),
+      });
     }
   );
 

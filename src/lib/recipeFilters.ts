@@ -1,11 +1,11 @@
 import type { RecipeSummary, CategoryType } from '@/types/recipe';
 
 // ─── Recipe list filters, kept in the URL ───────────────────────────────────
-//   /recipes?q=lemon&time=30&course=main,side&cuisine=cypriot&favourites=1
+//   /recipes?q=lemon&time=30&course=main,side&cuisine=cypriot&season=christmas&favourites=1
 // Within a category type filters are OR'd; everything else is AND'd.
 
 export const FILTER_TIMES = [15, 30, 45, 60] as const;
-export const CATEGORY_TYPES: CategoryType[] = ['course', 'cuisine', 'dietary'];
+export const CATEGORY_TYPES: CategoryType[] = ['course', 'cuisine', 'dietary', 'season'];
 
 export interface RecipeFilters {
   q: string;
@@ -14,6 +14,8 @@ export interface RecipeFilters {
   course: string[];
   cuisine: string[];
   dietary: string[];
+  /** Seasonal collections, e.g. christmas */
+  season: string[];
   /** Ingredient slugs; recipes must contain all of them */
   ingredient: string[];
 }
@@ -25,6 +27,7 @@ export const EMPTY_FILTERS: RecipeFilters = {
   course: [],
   cuisine: [],
   dietary: [],
+  season: [],
   ingredient: [],
 };
 
@@ -49,6 +52,7 @@ export function parseFilters(params: Params): RecipeFilters {
     course: list(params.course),
     cuisine: list(params.cuisine),
     dietary: list(params.dietary),
+    season: list(params.season),
     ingredient: list(params.ingredient),
   };
 }
@@ -75,6 +79,7 @@ export function hasActiveFilters(filters: RecipeFilters): boolean {
     filters.course.length ||
     filters.cuisine.length ||
     filters.dietary.length ||
+    filters.season.length ||
     filters.ingredient.length
   );
 }
@@ -92,6 +97,7 @@ export function applyFilters(
     course: 'course_categories',
     cuisine: 'cuisine_categories',
     dietary: 'dietary_categories',
+    season: 'season_categories',
   } as const;
 
   return recipes.filter((recipe) => {

@@ -71,6 +71,7 @@ export default async function RecipePage({ params }: PageProps) {
     ...recipe.course_categories,
     ...recipe.cuisine_categories,
     ...recipe.dietary_categories,
+    ...recipe.season_categories,
   ];
   const course = recipe.course_categories[0];
   const timeStages = timeSequence(recipe.prep_time, recipe.cook_time, recipe.rest_periods);

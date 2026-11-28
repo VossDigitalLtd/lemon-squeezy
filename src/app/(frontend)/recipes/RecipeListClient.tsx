@@ -29,6 +29,7 @@ interface RecipeListClientProps {
     courses: Category[];
     cuisines: Category[];
     dietaries: Category[];
+    seasons: Category[];
   };
   favouriteIds: string[];
   isLoggedIn: boolean;
@@ -67,8 +68,8 @@ export default function RecipeListClient({
   const active = hasActiveFilters(filters);
 
   const categoryByUid = useMemo(() => {
-    const map: Record<CategoryType, Map<string, Category>> = { course: new Map(), cuisine: new Map(), dietary: new Map() };
-    for (const c of [...categories.courses, ...categories.cuisines, ...categories.dietaries]) map[c.type].set(c.uid, c);
+    const map: Record<CategoryType, Map<string, Category>> = { course: new Map(), cuisine: new Map(), dietary: new Map(), season: new Map() };
+    for (const c of [...categories.courses, ...categories.cuisines, ...categories.dietaries, ...categories.seasons]) map[c.type].set(c.uid, c);
     return map;
   }, [categories]);
 
@@ -78,7 +79,8 @@ export default function RecipeListClient({
     (filters.favourites ? 1 : 0) +
     filters.course.length +
     filters.cuisine.length +
-    filters.dietary.length;
+    filters.dietary.length +
+    filters.season.length;
 
   function update(patch: Partial<RecipeFilters>) {
     setFilters((prev) => ({ ...prev, ...patch }));
@@ -107,7 +109,17 @@ export default function RecipeListClient({
     }
   }
 
-  // Page heading follows a single, simple filter: "Cypriot recipes", "Under 30 min"
+  // The one category filtered on, if that's the only filter: its page gets its name and introduction
+  const soleCategory = (() => {
+    if (activeCount !== 1 || filters.q) return undefined;
+    for (const type of ['season', 'cuisine', 'course', 'dietary'] as const) {
+      const uid = filters[type][0];
+      if (uid) return categoryByUid[type].get(uid);
+    }
+    return undefined;
+  })();
+
+  // Page heading follows a single, simple filter: "Christmas recipes", "Cypriot recipes", "Under 30 min"
   const heading = (() => {
     if (filters.ingredient.length && activeCount === filters.ingredient.length && !filters.q) {
       const names = filters.ingredient.map((s) => ingredientBySlug.get(s)?.name.toLowerCase()).filter(Boolean) as string[];
@@ -117,11 +129,7 @@ export default function RecipeListClient({
     if (filters.favourites && activeCount === 1 && !filters.q) return 'Your recipe box';
     if (activeCount === 1 && !filters.q) {
       if (filters.time) return TIME_LABELS[filters.time];
-      for (const type of ['cuisine', 'course', 'dietary'] as const) {
-        const uid = filters[type][0];
-        const cat = uid ? categoryByUid[type].get(uid) : undefined;
-        if (cat) return `${cat.title} recipes`;
-      }
+      if (soleCategory) return `${soleCategory.title} recipes`;
     }
     return 'Recipes';
   })();
@@ -136,7 +144,7 @@ export default function RecipeListClient({
     })),
     ...(filters.time ? [{ key: 'time', label: TIME_LABELS[filters.time], remove: () => update({ time: null }) }] : []),
     ...(filters.favourites ? [{ key: 'fav', label: 'My favourites', remove: () => update({ favourites: false }) }] : []),
-    ...(['course', 'cuisine', 'dietary'] as const).flatMap((type) =>
+    ...(['season', 'course', 'cuisine', 'dietary'] as const).flatMap((type) =>
       filters[type].map((uid) => ({
         key: `${type}-${uid}`,
         label: categoryByUid[type].get(uid)?.title ?? uid,
@@ -150,6 +158,7 @@ export default function RecipeListClient({
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-[clamp(2.5rem,5vw,3.75rem)] leading-none">{heading}</h1>
+          {soleCategory?.intro?.trim() && <p className="mt-4 max-w-[40rem] text-lg leading-relaxed">{soleCategory.intro.trim()}</p>}
           <p className="mt-2.5 text-muted-foreground tabular-nums" aria-live="polite">
             {active
               ? `${filtered.length} of ${initialRecipes.length} recipes`
@@ -239,6 +248,7 @@ export default function RecipeListClient({
               </FilterGroup>
             )}
 
+            <CategoryGroup label="Seasonal" type="season" categories={categories.seasons} active={filters.season} onToggle={toggleCategory} />
             <CategoryGroup label="Course" type="course" categories={categories.courses} active={filters.course} onToggle={toggleCategory} />
             <CategoryGroup label="Cuisine" type="cuisine" categories={categories.cuisines} active={filters.cuisine} onToggle={toggleCategory} />
             <CategoryGroup label="Dietary" type="dietary" categories={categories.dietaries} active={filters.dietary} onToggle={toggleCategory} />

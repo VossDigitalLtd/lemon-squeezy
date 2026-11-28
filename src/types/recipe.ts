@@ -4,7 +4,8 @@ import type { MethodLinks } from '@/lib/methodLinks';
 
 // ─── Category ────────────────────────────────────────────────────────────────
 
-export type CategoryType = 'course' | 'cuisine' | 'dietary';
+/** season: seasonal collections such as Christmas */
+export type CategoryType = 'course' | 'cuisine' | 'dietary' | 'season';
 
 export interface Category {
   id: string;
@@ -13,6 +14,8 @@ export interface Category {
   title: string;
   /** Optional name for recipe-page labels, e.g. "From a Cypriot kitchen"; empty uses title */
   page_label?: string | null;
+  /** Introduction at the top of the category's recipe list; '' for none */
+  intro?: string;
   /** Storage path in recipe-images. Only loaded where needed (admin, homepage rail). */
   image_path?: string | null;
   image_alt?: string | null;
@@ -103,6 +106,7 @@ export interface Recipe {
   course_categories: Category[];
   cuisine_categories: Category[];
   dietary_categories: Category[];
+  season_categories: Category[];
   accompanying_recipes: RecipeSummary[];
   created_at: string;
   updated_at: string;
@@ -129,6 +133,7 @@ export interface RecipeSummary {
   course_categories: Category[];
   cuisine_categories: Category[];
   dietary_categories: Category[];
+  season_categories: Category[];
   /** Library ingredients used (for filtering by ingredient) */
   ingredient_ids?: string[];
 }
@@ -164,5 +169,7 @@ export interface RecipeFormData {
   course_category_ids: string[];
   cuisine_category_ids: string[];
   dietary_category_ids: string[];
+  /** Omitted (older History versions): the recipe's seasonal collections are left as they are */
+  season_category_ids?: string[];
   accompanying_recipe_ids: string[];
 }

@@ -20,6 +20,7 @@ function recipe(partial: Partial<RecipeSummary> & { id: string }): RecipeSummary
     course_categories: [],
     cuisine_categories: [],
     dietary_categories: [],
+    season_categories: [],
     ...partial,
   };
 }
@@ -38,6 +39,7 @@ describe('parseFilters', () => {
       course: ['main', 'side'],
       cuisine: ['cypriot'],
       dietary: [],
+      season: [],
       ingredient: [],
     });
   });
@@ -98,5 +100,17 @@ describe('ingredient filter', () => {
 
   it('ignores ingredients it does not know', () => {
     expect(applyFilters(withIngredients, { ...EMPTY_FILTERS, ingredient: ['unicorn'] }, new Set(), ids)).toHaveLength(3);
+  });
+});
+
+describe('seasonal collections', () => {
+  const roasties = recipe({ id: 'crispy-roast-potatoes', season_categories: [cat('season', 'christmas')], course_categories: [cat('course', 'side')] });
+  it('filters by season, alongside other categories', () => {
+    const filters = parseFilters({ season: 'christmas' });
+    expect(filters.season).toEqual(['christmas']);
+    expect(hasActiveFilters(filters)).toBe(true);
+    expect(filtersToQuery(filters)).toBe('?season=christmas');
+    expect(applyFilters([...all, roasties], filters).map((r) => r.id)).toEqual(['crispy-roast-potatoes']);
+    expect(applyFilters([...all, roasties], { ...filters, course: ['main'] })).toEqual([]);
   });
 });

@@ -109,6 +109,7 @@ function transformCategories(row: RawRecipeRow) {
     course_categories: cats.filter((c) => c.type === 'course'),
     cuisine_categories: cats.filter((c) => c.type === 'cuisine'),
     dietary_categories: cats.filter((c) => c.type === 'dietary'),
+    season_categories: cats.filter((c) => c.type === 'season'),
   };
 }
 
@@ -401,6 +402,7 @@ class RecipeServiceClass extends BaseQueryService {
         course_category_ids,
         cuisine_category_ids,
         dietary_category_ids,
+        season_category_ids,
         accompanying_recipe_ids,
         ...rest
       } = formData;
@@ -435,6 +437,7 @@ class RecipeServiceClass extends BaseQueryService {
         course_category_ids,
         cuisine_category_ids,
         dietary_category_ids,
+        season_category_ids,
         accompanying_recipe_ids,
       });
 
@@ -470,6 +473,7 @@ class RecipeServiceClass extends BaseQueryService {
         course_category_ids,
         cuisine_category_ids,
         dietary_category_ids,
+        season_category_ids,
         accompanying_recipe_ids,
         ...rest
       } = formData;
@@ -501,6 +505,7 @@ class RecipeServiceClass extends BaseQueryService {
         course_category_ids,
         cuisine_category_ids,
         dietary_category_ids,
+        season_category_ids,
         accompanying_recipe_ids,
       });
 
@@ -603,7 +608,12 @@ class RecipeServiceClass extends BaseQueryService {
     if (!revision.success || !revision.data) return { success: false, error: revision.error };
     const snapshot = revision.data.snapshot;
 
-    const categoryIds = [...snapshot.course_category_ids, ...snapshot.cuisine_category_ids, ...snapshot.dietary_category_ids];
+    const categoryIds = [
+      ...snapshot.course_category_ids,
+      ...snapshot.cuisine_category_ids,
+      ...snapshot.dietary_category_ids,
+      ...(snapshot.season_category_ids ?? []),
+    ];
     const [{ data: cats }, { data: recipes }] = await Promise.all([
       categoryIds.length ? supabase.from('categories').select('id').in('id', categoryIds) : { data: [] },
       snapshot.accompanying_recipe_ids.length
@@ -622,10 +632,21 @@ class RecipeServiceClass extends BaseQueryService {
         course_category_ids: snapshot.course_category_ids.filter((id) => liveCats.has(id)),
         cuisine_category_ids: snapshot.cuisine_category_ids.filter((id) => liveCats.has(id)),
         dietary_category_ids: snapshot.dietary_category_ids.filter((id) => liveCats.has(id)),
+        season_category_ids: snapshot.season_category_ids?.filter((id) => liveCats.has(id)),
         accompanying_recipe_ids: snapshot.accompanying_recipe_ids.filter((id) => liveRecipes.has(id)),
       },
       { source: 'admin', userId, summary: `Restored the version from ${when}` }
     );
+  }
+
+  /** The seasonal collections a recipe is in now */
+  private async _seasonCategoryIds(supabase: SupabaseClient, recipeId: string): Promise<string[]> {
+    const { data } = await supabase
+      .from('recipe_categories')
+      .select('category_id, category:categories!inner(type)')
+      .eq('recipe_id', recipeId)
+      .eq('category.type', 'season');
+    return (data || []).map((r) => r.category_id as string);
   }
 
   /** Why a recipe's web address (uid) can't be used */
@@ -643,9 +664,13 @@ class RecipeServiceClass extends BaseQueryService {
       course_category_ids: string[];
       cuisine_category_ids: string[];
       dietary_category_ids: string[];
+      /** Omitted: keep the recipe's current seasonal collections */
+      season_category_ids?: string[];
       accompanying_recipe_ids: string[];
     }
   ): Promise<void> {
+    const seasonIds = ids.season_category_ids ?? (await this._seasonCategoryIds(supabase, recipeId));
+
     // Links to trashed categories and recipes aren't in the form (it can't see
     // them), so leave those rows alone; restoring the item brings them back.
     const [{ data: trashedCats }, { data: trashedRecipes }] = await Promise.all([
@@ -664,6 +689,7 @@ class RecipeServiceClass extends BaseQueryService {
       ...ids.course_category_ids,
       ...ids.cuisine_category_ids,
       ...ids.dietary_category_ids,
+      ...seasonIds,
     ];
 
     if (allCategoryIds.length > 0) {

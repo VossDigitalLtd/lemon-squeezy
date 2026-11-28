@@ -4,7 +4,7 @@ import { ok, apiError } from '@/lib/api/response';
 import { requireStaff } from '@/lib/auth/requireStaff';
 import type { CategoryType } from '@/types/recipe';
 
-const VALID_TYPES: CategoryType[] = ['course', 'cuisine', 'dietary'];
+const VALID_TYPES: CategoryType[] = ['course', 'cuisine', 'dietary', 'season'];
 
 /** GET /api/category — get all categories grouped by type */
 export async function GET() {

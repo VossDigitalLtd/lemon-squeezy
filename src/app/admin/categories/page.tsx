@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { Plus, Pencil, Trash2, Check, X, ImagePlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/lib/toast/context';
@@ -17,6 +18,7 @@ const TAB_CONFIG: { type: CategoryType; label: string }[] = [
   { type: 'course', label: 'Courses' },
   { type: 'cuisine', label: 'Cuisines' },
   { type: 'dietary', label: 'Dietary' },
+  { type: 'season', label: 'Seasonal' },
 ];
 
 export default function AdminCategoriesPage() {
@@ -24,6 +26,7 @@ export default function AdminCategoriesPage() {
     course: [],
     cuisine: [],
     dietary: [],
+    season: [],
   });
   const [loading, setLoading] = useState(true);
   const { addToast } = useToast();
@@ -43,6 +46,7 @@ export default function AdminCategoriesPage() {
         course: json.data?.courses || [],
         cuisine: json.data?.cuisines || [],
         dietary: json.data?.dietaries || [],
+        season: json.data?.seasons || [],
       });
     } catch {
       addToast('Failed to load categories', 'error');
@@ -79,7 +83,8 @@ export default function AdminCategoriesPage() {
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-foreground">Categories</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Manage recipe categories for courses, cuisines, and dietary options.
+          Manage recipe categories for courses, cuisines, dietary options and seasonal collections (such as Christmas).
+          Each category has its own page, the recipe list filtered to it; give it an <strong>introduction</strong> to show at the top.
           Switch on <strong>Homepage</strong> to show a category in the homepage rail; lower
           order numbers come first. Categories without a photo use their newest recipe photo.
         </p>
@@ -137,6 +142,7 @@ function CategoryList({ type, categories, loading, onCreated, onUpdated, onDelet
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editLabel, setEditLabel] = useState('');
+  const [editIntro, setEditIntro] = useState('');
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
   const { addToast } = useToast();
@@ -182,7 +188,7 @@ function CategoryList({ type, categories, loading, onCreated, onUpdated, onDelet
 
   async function handleUpdate(id: string) {
     if (!editTitle.trim()) return;
-    if (await saveCategory(id, { title: editTitle.trim(), page_label: editLabel.trim() || null })) setEditingId(null);
+    if (await saveCategory(id, { title: editTitle.trim(), page_label: editLabel.trim() || null, intro: editIntro.trim() })) setEditingId(null);
   }
 
   async function handleImageUpload(cat: Category, file: File) {
@@ -219,6 +225,7 @@ function CategoryList({ type, categories, loading, onCreated, onUpdated, onDelet
     setEditingId(cat.id);
     setEditTitle(cat.title);
     setEditLabel(cat.page_label ?? '');
+    setEditIntro(cat.intro ?? '');
   }
 
   return (
@@ -283,6 +290,17 @@ function CategoryList({ type, categories, loading, onCreated, onUpdated, onDelet
                         />
                       </label>
                     ))}
+                    <label className="grid gap-1 text-xs text-muted-foreground sm:col-span-2">
+                      Introduction on its page (optional)
+                      <Textarea
+                        value={editIntro}
+                        onChange={(e) => setEditIntro(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Escape' && setEditingId(null)}
+                        placeholder={`A sentence or two at the top of the ${editTitle || 'category'} recipes page`}
+                        rows={2}
+                        className="text-sm"
+                      />
+                    </label>
                   </div>
                   <Button variant="ghost" size="sm" onClick={() => handleUpdate(cat.id)}>
                     <Check size={14} className="text-green-600" />
@@ -304,6 +322,9 @@ function CategoryList({ type, categories, loading, onCreated, onUpdated, onDelet
                       <span className="block truncate text-xs text-muted-foreground">
                         On recipe pages: &ldquo;{cat.page_label}&rdquo;
                       </span>
+                    )}
+                    {cat.intro?.trim() && (
+                      <span className="block truncate text-xs text-muted-foreground">Introduction: {cat.intro.trim()}</span>
                     )}
                   </button>
                   <label className="flex items-center gap-2 text-xs text-muted-foreground">

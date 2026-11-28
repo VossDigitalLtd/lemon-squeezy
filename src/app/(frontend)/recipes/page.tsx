@@ -36,7 +36,7 @@ export default async function RecipesPage({ searchParams }: PageProps) {
       <RecipeListClient
         key={filtersToQuery(parseFilters(params))}
         initialRecipes={recipesResult.success ? recipesResult.data! : []}
-        categories={categoriesResult.success ? categoriesResult.data! : { courses: [], cuisines: [], dietaries: [] }}
+        categories={categoriesResult.success ? categoriesResult.data! : { courses: [], cuisines: [], dietaries: [], seasons: [] }}
         favouriteIds={favouriteIds}
         isLoggedIn={!!userId}
         initialFilters={parseFilters(params)}

@@ -1,7 +1,7 @@
 /**
  * CategoryService - Recipe category management
  *
- * Manages course, cuisine, and dietary categories for recipes.
+ * Manages course, cuisine, dietary and seasonal categories for recipes.
  * Public read, admin writes via service role (RLS).
  *
  * Usage:
@@ -20,19 +20,21 @@ interface CategoryInput {
   type: CategoryType;
   uid: string;
   title: string;
+  intro?: string;
 }
 
 /** Editable fields on an existing category */
 export interface CategoryUpdate {
   title?: string;
   page_label?: string | null;
+  intro?: string;
   image_path?: string | null;
   image_alt?: string | null;
   show_on_home?: boolean;
   sort_order?: number;
 }
 
-const CATEGORY_SELECT = 'id, type, uid, title, page_label, image_path, image_alt, show_on_home, sort_order';
+const CATEGORY_SELECT = 'id, type, uid, title, page_label, intro, image_path, image_alt, show_on_home, sort_order';
 
 class CategoryServiceClass extends BaseQueryService {
   constructor() {
@@ -51,7 +53,7 @@ class CategoryServiceClass extends BaseQueryService {
    */
   async getAllGrouped(
     supabase: SupabaseClient
-  ): Promise<ServiceResponse<{ courses: Category[]; cuisines: Category[]; dietaries: Category[] }>> {
+  ): Promise<ServiceResponse<{ courses: Category[]; cuisines: Category[]; dietaries: Category[]; seasons: Category[] }>> {
     try {
       const { data, error } = await supabase
         .from('categories')
@@ -68,6 +70,7 @@ class CategoryServiceClass extends BaseQueryService {
           courses: categories.filter((c) => c.type === 'course'),
           cuisines: categories.filter((c) => c.type === 'cuisine'),
           dietaries: categories.filter((c) => c.type === 'dietary'),
+          seasons: categories.filter((c) => c.type === 'season'),
         },
       };
     } catch (error) {
@@ -155,7 +158,7 @@ class CategoryServiceClass extends BaseQueryService {
 
       const { data, error } = await supabase
         .from('categories')
-        .insert({ type: input.type, uid, title: input.title.trim() })
+        .insert({ type: input.type, uid, title: input.title.trim(), intro: input.intro?.trim() ?? '' })
         .select(CATEGORY_SELECT)
         .single();
 
@@ -191,6 +194,7 @@ class CategoryServiceClass extends BaseQueryService {
     try {
       const patch: CategoryUpdate = { ...updates };
       if (patch.title !== undefined) patch.title = patch.title.trim();
+      if (patch.intro !== undefined) patch.intro = patch.intro.trim();
       if (patch.page_label !== undefined) patch.page_label = patch.page_label?.trim() || null;
 
       const { data, error } = await supabase

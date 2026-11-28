@@ -31,6 +31,7 @@ export function recipeToFormData(recipe: Recipe): RecipeFormData {
     course_category_ids: recipe.course_categories.map((c) => c.id),
     cuisine_category_ids: recipe.cuisine_categories.map((c) => c.id),
     dietary_category_ids: recipe.dietary_categories.map((c) => c.id),
+    season_category_ids: recipe.season_categories.map((c) => c.id),
     accompanying_recipe_ids: recipe.accompanying_recipes.map((r) => r.id),
   };
 }

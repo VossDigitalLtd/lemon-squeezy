@@ -7,7 +7,7 @@ export interface TrashItem {
   kind: TrashKind;
   id: string;
   title: string;
-  /** Recipe: its web address. Category: course, cuisine or dietary */
+  /** Recipe: its web address. Category: course, cuisine, dietary or season */
   detail: string;
   image_path: string | null;
   deleted_at: string;
