@@ -2,7 +2,7 @@ import { cache } from 'react';
 import { notFound } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowDown, ChevronRight, Flame, Printer, Users } from 'lucide-react';
+import { ArrowDown, Flame, Printer, Users } from 'lucide-react';
 import { createClient, getUserId } from '@/lib/supabase/server';
 import { RecipeService, FavouriteService, SettingsService } from '@/lib/supabase/services';
 import { getImageUrl, textToHtml, linkedTextToHtml, imageFocus, categoryLabel } from '@/lib/recipes';
@@ -12,9 +12,8 @@ import { FavouriteButton } from '@/components/recipe/FavouriteButton';
 import { CookModeButton } from '@/components/recipe/CookModeButton';
 import { RecipeCard } from '@/components/recipe/RecipeCard';
 import { RecipeViewTracker } from '@/components/recipe/RecipeViewTracker';
-import { LogoTimer, LogoRays, LaceBand } from '@/components/brand';
-import { formatMinutesLong, formatMinutesShort } from '@/lib/time';
-import { restHeading, restNoun, timeSequence, type TimeStage } from '@/lib/rest';
+import { LogoRays, LaceBand } from '@/components/brand';
+import { RecipeTimes, RecipeFact } from '@/components/recipe/RecipeTimes';
 import { cn } from '@/utils/cn';
 import type { Metadata } from 'next';
 import type { Recipe } from '@/types/recipe';
@@ -74,7 +73,6 @@ export default async function RecipePage({ params }: PageProps) {
     ...recipe.season_categories,
   ];
   const course = recipe.course_categories[0];
-  const timeStages = timeSequence(recipe.prep_time, recipe.cook_time, recipe.rest_periods);
   // Staff can open unpublished recipes; visitors only ever get published ones
   const pairs = recipe.accompanying_recipes.filter((r) => r.status === 'published');
 
@@ -147,16 +145,16 @@ export default async function RecipePage({ params }: PageProps) {
 
             {/* Facts */}
             <div className="mt-8 flex flex-wrap items-center gap-x-10 gap-y-5 border-y border-border py-6">
-              <RecipeTimes stages={timeStages} total={recipe.total_time} />
+              <RecipeTimes recipe={recipe} />
               {recipe.servings != null && (
-                <Fact icon={<Users size={30} strokeWidth={1.6} />} label="Serves">
+                <RecipeFact icon={<Users size={30} strokeWidth={1.6} />} label="Serves">
                   {recipe.servings}
-                </Fact>
+                </RecipeFact>
               )}
               {recipe.calories_per_serving != null && (
-                <Fact icon={<Flame size={30} strokeWidth={1.6} />} label="Calories">
+                <RecipeFact icon={<Flame size={30} strokeWidth={1.6} />} label="Calories">
                   {recipe.calories_per_serving} per serving
-                </Fact>
+                </RecipeFact>
               )}
             </div>
 
@@ -232,65 +230,6 @@ export default async function RecipePage({ params }: PageProps) {
 
       <RecipeJsonLd recipe={recipe} imageUrl={imageUrl} />
     </>
-  );
-}
-
-/** What a time stage is called: "Prep", "Marinating", "Cook" */
-function stageName(stage: TimeStage): string {
-  return stage.kind === 'prep' ? 'Prep' : stage.kind === 'cook' ? 'Cook' : restNoun(stage.period);
-}
-
-/**
- * The recipe's times. One time shows on its own ("Cook time · 20 minutes").
- * Several show as the total, with the stages in cooking order beneath it:
- * "Prep 10 min › Marinating 1 hr › Cook 4 hr". Each arrow stays at the end
- * of its stage, so a wrapped line never starts with one.
- */
-function RecipeTimes({ stages, total }: { stages: TimeStage[]; total: number | null }) {
-  if (stages.length === 0) return null;
-  if (stages.length === 1 || total == null) {
-    const [stage] = stages;
-    return (
-      <Fact
-        icon={<LogoTimer minutes={stage.minutes} label="" className="size-15" />}
-        label={stage.kind === 'rest' ? restHeading(stage.period) : `${stageName(stage)} time`}
-      >
-        {formatMinutesLong(stage.minutes)}
-      </Fact>
-    );
-  }
-  return (
-    <div className="flex basis-full items-center gap-3 sm:basis-auto">
-      <span className="grid size-15 flex-shrink-0 place-items-center">
-        <LogoTimer minutes={total} label="" className="size-15" />
-      </span>
-      <div className="min-w-0">
-        <p className="font-display text-[1.1875rem] leading-tight">Total time</p>
-        <p className="tabular-nums">{formatMinutesLong(total)}</p>
-        <ol className="mt-1 flex flex-wrap gap-x-1.5 text-sm text-muted-foreground" aria-label="Time in cooking order">
-          {stages.map((stage, i) => (
-            <li key={i} className="flex items-center gap-1.5 whitespace-nowrap tabular-nums">
-              <span>
-                {stageName(stage)} <span className="font-medium text-foreground">{formatMinutesShort(stage.minutes)}</span>
-              </span>
-              {i < stages.length - 1 && <ChevronRight size={14} aria-hidden="true" />}
-            </li>
-          ))}
-        </ol>
-      </div>
-    </div>
-  );
-}
-
-function Fact({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-center gap-3">
-      <span className="grid size-15 place-items-center">{icon}</span>
-      <div>
-        <p className="font-display text-[1.1875rem] leading-tight">{label}</p>
-        <p className="tabular-nums">{children}</p>
-      </div>
-    </div>
   );
 }
 

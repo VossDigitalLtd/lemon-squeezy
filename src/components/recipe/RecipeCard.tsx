@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import Image from 'next/image';
-import { LogoTimer, LogoRays } from '@/components/brand';
+import { LogoRays } from '@/components/brand';
 import { getImageUrl, imageFocus } from '@/lib/recipes';
-import { formatMinutesShort } from '@/lib/time';
 import { cn } from '@/utils/cn';
 import type { RecipeSummary } from '@/types/recipe';
+import { TotalTime } from '@/components/recipe/TotalTime';
 
 interface RecipeCardProps {
   recipe: RecipeSummary;
@@ -75,12 +75,7 @@ export function RecipeCard({
       >
         {hasTime && (
           <>
-            <LogoTimer
-              minutes={recipe.total_time!}
-              label={`${formatMinutesShort(recipe.total_time!)} total`}
-              className={isLead ? 'size-9' : 'size-7'}
-            />
-            <span>{formatMinutesShort(recipe.total_time!)}</span>
+            <TotalTime minutes={recipe.total_time!} iconClassName={isLead ? 'size-9' : 'size-7'} />
           </>
         )}
         {hasTime && course && <span className="size-[3px] rounded-full bg-current" aria-hidden="true" />}

@@ -29,6 +29,7 @@ import {
 import { whatWeHavingQuery, DEFAULT_SHAPE, type PickMode, type WhatWeHavingState } from '@/lib/whatWeHavingUrl';
 import { cn } from '@/utils/cn';
 import type { Category, RecipeSummary } from '@/types/recipe';
+import { TotalTime } from '@/components/recipe/TotalTime';
 
 const TIMES = [15, 30, 45, 60] as const;
 const TIME_LABELS: Record<number, string> = { 15: '15 min', 30: '30 min', 45: '45 min', 60: '1 hour' };
@@ -672,10 +673,7 @@ function DishMeta({ recipe, className }: { recipe: RecipeSummary; className?: st
   return (
     <span className={cn('flex flex-wrap items-center gap-2 text-[0.8125rem] text-muted-foreground tabular-nums', className)}>
       {recipe.total_time ? (
-        <>
-          <LogoTimer minutes={recipe.total_time} label="" className="size-6" />
-          {formatMinutesShort(recipe.total_time)}
-        </>
+        <TotalTime minutes={recipe.total_time} iconClassName="size-6" />
       ) : null}
       {[course, cuisine].filter(Boolean).map((t) => (
         <span key={t} className="flex items-center gap-2">

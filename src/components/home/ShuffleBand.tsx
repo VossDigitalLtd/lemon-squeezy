@@ -4,11 +4,11 @@ import { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Shuffle } from 'lucide-react';
-import { LogoTimer, LogoRays } from '@/components/brand';
+import { LogoRays } from '@/components/brand';
 import { getImageUrl, imageFocus } from '@/lib/recipes';
-import { formatMinutesShort } from '@/lib/time';
 import { cn } from '@/utils/cn';
 import type { RecipeSummary } from '@/types/recipe';
+import { TotalTime } from '@/components/recipe/TotalTime';
 
 /** Just what the band shows, so the page doesn't send every recipe in full */
 export type ShuffleRecipe = Pick<
@@ -81,8 +81,7 @@ export function ShuffleBand({ recipes, className, headingLevel = 'h2' }: Shuffle
                 <h3 className="font-display text-[1.375rem] leading-tight">{picked.title}</h3>
                 {picked.total_time ? (
                   <p className="mt-1.5 flex items-center gap-2 text-[0.8125rem] text-[oklch(0.45_0.01_95)] tabular-nums">
-                    <LogoTimer minutes={picked.total_time} label="" className="size-7 text-[oklch(0.145_0_0)]" />
-                    {formatMinutesShort(picked.total_time)}
+                    <TotalTime minutes={picked.total_time} iconClassName="size-7 text-[oklch(0.145_0_0)]" />
                     {picked.course_categories[0] && ` · ${picked.course_categories[0].title}`}
                   </p>
                 ) : null}

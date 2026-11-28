@@ -4,12 +4,13 @@ import { ArrowRight, Heart } from 'lucide-react';
 import { createClient, getUserId } from '@/lib/supabase/server';
 import { RecipeService, CategoryService, FavouriteService } from '@/lib/supabase/services';
 import { LogoTimer, LaceBand } from '@/components/brand';
+import { RecipeTimes } from '@/components/recipe/RecipeTimes';
 import { RecipeCard } from '@/components/recipe/RecipeCard';
 import { FavouriteHeart } from '@/components/recipe/FavouriteHeart';
 import { FavouriteButton } from '@/components/recipe/FavouriteButton';
 import { ShuffleBand, type ShuffleRecipe } from '@/components/home/ShuffleBand';
 import { getImageUrl, imageFocus, categoryLabel } from '@/lib/recipes';
-import { bucketByTime, formatMinutesLong, formatMinutesShort } from '@/lib/time';
+import { bucketByTime, formatMinutesShort } from '@/lib/time';
 import { APP_NAME, APP_DESCRIPTION, features } from '@/lib/config/app';
 import type { Metadata } from 'next';
 import type { RecipeSummary } from '@/types/recipe';
@@ -102,12 +103,7 @@ export default async function HomePage() {
             )}
             {featured.short_description && <p className="mt-5 max-w-[34rem] text-[1.0625rem]">{featured.short_description}</p>}
             <div className="mt-7 flex flex-wrap gap-x-8 gap-y-5">
-              {featured.prep_time != null && (
-                <HeroTime label="Prep time" minutes={featured.prep_time} />
-              )}
-              {featured.cook_time != null && featured.cook_time > 0 && (
-                <HeroTime label="Cook time" minutes={featured.cook_time} />
-              )}
+              <RecipeTimes recipe={featured} />
             </div>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
@@ -353,18 +349,6 @@ function toShuffleRecipe(r: RecipeSummary): ShuffleRecipe {
     total_time: r.total_time,
     course_categories: r.course_categories.slice(0, 1).map((c) => ({ title: c.title })),
   };
-}
-
-function HeroTime({ label, minutes }: { label: string; minutes: number }) {
-  return (
-    <div className="flex items-center gap-3">
-      <LogoTimer minutes={minutes} label="" className="size-15" />
-      <div>
-        <p className="font-display text-[1.1875rem] leading-tight">{label}</p>
-        <p className="tabular-nums">{formatMinutesLong(minutes)}</p>
-      </div>
-    </div>
-  );
 }
 
 interface SectionProps {
