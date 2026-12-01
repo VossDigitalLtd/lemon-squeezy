@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { createAdminClient } from '@/lib/supabase/server';
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://lemonsqueezy.co.uk';
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://lemonsqueezy.uk';
 
 // Rebuilt at most hourly, so newly published recipes appear without a redeploy
 export const revalidate = 3600;
