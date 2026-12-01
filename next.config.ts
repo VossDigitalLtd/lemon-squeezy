@@ -12,6 +12,8 @@ const securityHeaders = [
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
   // Enable DNS prefetching for performance
   { key: 'X-DNS-Prefetch-Control', value: 'on' },
+  // Keep the whole site out of search engines (see app/robots.ts)
+  { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
 ];
 
 if (process.env.NODE_ENV === 'production') {

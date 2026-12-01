@@ -558,28 +558,6 @@ class RecipeServiceClass extends BaseQueryService {
     }
   }
 
-  /**
-   * Get all recipe UIDs (for static generation / sitemap)
-   */
-  async getAllUids(
-    supabase: SupabaseClient
-  ): Promise<ServiceResponse<{ uid: string }[]>> {
-    try {
-      const { data, error } = await supabase
-        .from('recipes')
-        .select('uid')
-        .eq('status', 'published')
-        .order('published_at', { ascending: false });
-
-      if (error) throw error;
-
-      return { success: true, data: data as { uid: string }[] };
-    } catch (error) {
-      console.error('[RecipeService] getAllUids error:', error);
-      return { success: false, error: 'Failed to load recipe UIDs' };
-    }
-  }
-
   /** Keep recipe_ingredients in step with the library links in the ingredient list */
   private async _syncIngredients(supabase: SupabaseClient, recipeId: string, groups: Recipe['ingredient_groups']): Promise<void> {
     const ids = [...new Set(groups.flatMap((g) => g.items.map((i) => i.ingredient_id).filter((id): id is string => !!id)))];

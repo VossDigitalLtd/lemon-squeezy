@@ -1,16 +1,12 @@
 import type { MetadataRoute } from 'next';
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://lemonsqueezy.uk';
-
+/**
+ * The site isn't meant to be in search engines: crawlers are asked to stay
+ * away, and every response also carries "noindex" (next.config.ts and the
+ * root layout), so a page found through a link elsewhere still isn't listed.
+ */
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: [
-      {
-        userAgent: '*',
-        allow: '/',
-        disallow: ['/admin/', '/api/', '/auth/', '/account/'],
-      },
-    ],
-    sitemap: `${SITE_URL}/sitemap.xml`,
+    rules: [{ userAgent: '*', disallow: '/' }],
   };
 }

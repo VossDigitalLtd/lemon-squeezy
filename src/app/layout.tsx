@@ -26,6 +26,8 @@ const dmSerifDisplay = DM_Serif_Display({
 export const metadata: Metadata = {
   title: APP_NAME,
   description: APP_DESCRIPTION,
+  // Not for search engines: see app/robots.ts
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({
