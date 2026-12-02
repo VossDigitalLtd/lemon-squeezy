@@ -14,7 +14,8 @@ import {
   type RecipeFilters,
 } from '@/lib/recipeFilters';
 import { cn } from '@/utils/cn';
-import type { RecipeSummary, Category, CategoryType, LibraryIngredient } from '@/types/recipe';
+import type { RecipeSummary, Category, CategoryType, GroupedCategories, LibraryIngredient } from '@/types/recipe';
+import { CATEGORY_GROUPS, CATEGORY_TYPES } from '@/lib/categoryGroups';
 
 const TIME_LABELS: Record<number, string> = {
   15: 'Under 15 min',
@@ -25,12 +26,7 @@ const TIME_LABELS: Record<number, string> = {
 
 interface RecipeListClientProps {
   initialRecipes: RecipeSummary[];
-  categories: {
-    courses: Category[];
-    cuisines: Category[];
-    dietaries: Category[];
-    seasons: Category[];
-  };
+  categories: GroupedCategories;
   favouriteIds: string[];
   isLoggedIn: boolean;
   initialFilters: RecipeFilters;
@@ -68,8 +64,8 @@ export default function RecipeListClient({
   const active = hasActiveFilters(filters);
 
   const categoryByUid = useMemo(() => {
-    const map: Record<CategoryType, Map<string, Category>> = { course: new Map(), cuisine: new Map(), dietary: new Map(), season: new Map() };
-    for (const c of [...categories.courses, ...categories.cuisines, ...categories.dietaries, ...categories.seasons]) map[c.type].set(c.uid, c);
+    const map = Object.fromEntries(CATEGORY_TYPES.map((t) => [t, new Map<string, Category>()])) as Record<CategoryType, Map<string, Category>>;
+    for (const t of CATEGORY_TYPES) for (const c of categories[t] ?? []) map[t].set(c.uid, c);
     return map;
   }, [categories]);
 
@@ -77,10 +73,7 @@ export default function RecipeListClient({
     filters.ingredient.length +
     (filters.time ? 1 : 0) +
     (filters.favourites ? 1 : 0) +
-    filters.course.length +
-    filters.cuisine.length +
-    filters.dietary.length +
-    filters.season.length;
+    CATEGORY_TYPES.reduce((n, t) => n + filters[t].length, 0);
 
   function update(patch: Partial<RecipeFilters>) {
     setFilters((prev) => ({ ...prev, ...patch }));
@@ -112,7 +105,7 @@ export default function RecipeListClient({
   // The one category filtered on, if that's the only filter: its page gets its name and introduction
   const soleCategory = (() => {
     if (activeCount !== 1 || filters.q) return undefined;
-    for (const type of ['season', 'cuisine', 'course', 'dietary'] as const) {
+    for (const type of CATEGORY_TYPES) {
       const uid = filters[type][0];
       if (uid) return categoryByUid[type].get(uid);
     }
@@ -144,7 +137,7 @@ export default function RecipeListClient({
     })),
     ...(filters.time ? [{ key: 'time', label: TIME_LABELS[filters.time], remove: () => update({ time: null }) }] : []),
     ...(filters.favourites ? [{ key: 'fav', label: 'My favourites', remove: () => update({ favourites: false }) }] : []),
-    ...(['season', 'course', 'cuisine', 'dietary'] as const).flatMap((type) =>
+    ...CATEGORY_TYPES.flatMap((type) =>
       filters[type].map((uid) => ({
         key: `${type}-${uid}`,
         label: categoryByUid[type].get(uid)?.title ?? uid,
@@ -248,10 +241,9 @@ export default function RecipeListClient({
               </FilterGroup>
             )}
 
-            <CategoryGroup label="Seasonal" type="season" categories={categories.seasons} active={filters.season} onToggle={toggleCategory} />
-            <CategoryGroup label="Course" type="course" categories={categories.courses} active={filters.course} onToggle={toggleCategory} />
-            <CategoryGroup label="Cuisine" type="cuisine" categories={categories.cuisines} active={filters.cuisine} onToggle={toggleCategory} />
-            <CategoryGroup label="Dietary" type="dietary" categories={categories.dietaries} active={filters.dietary} onToggle={toggleCategory} />
+            {CATEGORY_GROUPS.map((g) => (
+              <CategoryGroup key={g.type} label={g.label} type={g.type} categories={categories[g.type] ?? []} active={filters[g.type]} onToggle={toggleCategory} />
+            ))}
           </div>
         </aside>
 

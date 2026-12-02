@@ -1,33 +1,30 @@
-import type { RecipeSummary, CategoryType } from '@/types/recipe';
+import type { RecipeSummary, CategoryType, GroupedCategories } from '@/types/recipe';
+import { CATEGORY_TYPES, listKey } from '@/lib/categoryGroups';
+
+export { CATEGORY_TYPES };
 
 // ─── Recipe list filters, kept in the URL ───────────────────────────────────
-//   /recipes?q=lemon&time=30&course=main,side&cuisine=cypriot&season=christmas&favourites=1
+//   /recipes?q=lemon&time=30&course=main,side&style=one-pot&cuisine=cypriot&season=christmas&favourites=1
 // Within a category type filters are OR'd; everything else is AND'd.
 
 export const FILTER_TIMES = [15, 30, 45, 60] as const;
-export const CATEGORY_TYPES: CategoryType[] = ['course', 'cuisine', 'dietary', 'season'];
 
-export interface RecipeFilters {
+/** Category uids chosen in each group, e.g. { course: ['main'], style: ['one-pot'] } */
+type CategoryFilters = Record<CategoryType, string[]>;
+
+export type RecipeFilters = CategoryFilters & {
   q: string;
   time: number | null;
   favourites: boolean;
-  course: string[];
-  cuisine: string[];
-  dietary: string[];
-  /** Seasonal collections, e.g. christmas */
-  season: string[];
   /** Ingredient slugs; recipes must contain all of them */
   ingredient: string[];
-}
+};
 
 export const EMPTY_FILTERS: RecipeFilters = {
   q: '',
   time: null,
   favourites: false,
-  course: [],
-  cuisine: [],
-  dietary: [],
-  season: [],
+  ...(Object.fromEntries(CATEGORY_TYPES.map((t) => [t, []])) as unknown as CategoryFilters),
   ingredient: [],
 };
 
@@ -49,10 +46,7 @@ export function parseFilters(params: Params): RecipeFilters {
     q: first(params.q).trim(),
     time: (FILTER_TIMES as readonly number[]).includes(time) ? time : null,
     favourites: first(params.favourites) === '1',
-    course: list(params.course),
-    cuisine: list(params.cuisine),
-    dietary: list(params.dietary),
-    season: list(params.season),
+    ...(Object.fromEntries(CATEGORY_TYPES.map((t) => [t, list(params[t])])) as unknown as CategoryFilters),
     ingredient: list(params.ingredient),
   };
 }
@@ -76,10 +70,7 @@ export function hasActiveFilters(filters: RecipeFilters): boolean {
     filters.q.trim() ||
     filters.time ||
     filters.favourites ||
-    filters.course.length ||
-    filters.cuisine.length ||
-    filters.dietary.length ||
-    filters.season.length ||
+    CATEGORY_TYPES.some((t) => filters[t].length) ||
     filters.ingredient.length
   );
 }
@@ -93,18 +84,12 @@ export function applyFilters(
 ): RecipeSummary[] {
   const wantedIngredients = filters.ingredient.map((slug) => ingredientIds.get(slug)).filter((id): id is string => !!id);
   const q = filters.q.trim().toLowerCase();
-  const categoryKeys = {
-    course: 'course_categories',
-    cuisine: 'cuisine_categories',
-    dietary: 'dietary_categories',
-    season: 'season_categories',
-  } as const;
 
   return recipes.filter((recipe) => {
     if (filters.favourites && !favouriteIds.has(recipe.id)) return false;
     for (const type of CATEGORY_TYPES) {
       const wanted = filters[type];
-      if (wanted.length && !recipe[categoryKeys[type]].some((c) => wanted.includes(c.uid))) return false;
+      if (wanted.length && !recipe[listKey(type)].some((c) => wanted.includes(c.uid))) return false;
     }
     if (filters.time && (!recipe.total_time || recipe.total_time > filters.time)) return false;
     if (wantedIngredients.length && !wantedIngredients.every((id) => recipe.ingredient_ids?.includes(id))) return false;
@@ -114,4 +99,23 @@ export function applyFilters(
     }
     return true;
   });
+}
+
+/**
+ * Category filters pointing at the wrong group, after a category moved
+ * (e.g. ?season=one-pot once One-Pot became a cooking style), put right.
+ * Returns the corrected filters, or null when nothing needed moving.
+ */
+export function relocateCategoryFilters(filters: RecipeFilters, grouped: GroupedCategories): RecipeFilters | null {
+  const inGroup = (type: CategoryType, uid: string) => grouped[type]?.some((c) => c.uid === uid) ?? false;
+  const lists = Object.fromEntries(CATEGORY_TYPES.map((t) => [t, [] as string[]])) as unknown as Record<CategoryType, string[]>;
+  let moved = false;
+  for (const type of CATEGORY_TYPES) {
+    for (const uid of filters[type]) {
+      const home = inGroup(type, uid) ? type : (CATEGORY_TYPES.find((t) => inGroup(t, uid)) ?? type);
+      if (home !== type) moved = true;
+      if (!lists[home].includes(uid)) lists[home].push(uid);
+    }
+  }
+  return moved ? { ...filters, ...lists } : null;
 }

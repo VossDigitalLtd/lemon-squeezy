@@ -10,6 +10,7 @@ import { formatMinutesLong, formatMinutesShort } from '@/lib/time';
 import { restNoun, describeRests, timeSequence } from '@/lib/rest';
 import { PrintToolbar } from './PrintToolbar';
 import type { Metadata } from 'next';
+import { allCategoriesOf } from '@/lib/categoryGroups';
 
 interface PageProps {
   params: Promise<{ uid: string }>;
@@ -41,7 +42,7 @@ export default async function PrintRecipePage({ params, searchParams }: PageProp
   const servings = Number.isInteger(requested) && requested >= 1 && requested <= 48 ? requested : base;
   const system = query.units === 'imperial' ? 'imperial' : 'metric';
   const imageUrl = getImageUrl(recipe.feature_image_path);
-  const categories = [...recipe.course_categories, ...recipe.cuisine_categories, ...recipe.dietary_categories, ...recipe.season_categories].map((c) => c.title);
+  const categories = allCategoriesOf(recipe).map((c) => c.title);
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || '').replace(/\/$/, '');
   // Steps are numbered continuously across method groups
   const stepOffsets = recipe.method_groups.map((_, gi) =>

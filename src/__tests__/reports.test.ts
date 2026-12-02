@@ -22,6 +22,7 @@ function recipe(id: string, o: Partial<ReportRecipe> & { course?: string; cuisin
     course_categories: course ? [cat('course', course)] : [cat('course', 'main')],
     cuisine_categories: cuisine ? [cat('cuisine', cuisine)] : [cat('cuisine', 'greek')],
     dietary_categories: [],
+    style_categories: [],
     season_categories: [],
     published_at: '2026-01-01T00:00:00Z',
     ...rest,

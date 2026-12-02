@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { parseFilters, filtersToQuery, applyFilters, hasActiveFilters, EMPTY_FILTERS } from '@/lib/recipeFilters';
+import { parseFilters, filtersToQuery, applyFilters, hasActiveFilters, EMPTY_FILTERS, relocateCategoryFilters } from '@/lib/recipeFilters';
+import { groupCategories } from '@/lib/categoryGroups';
 import type { RecipeSummary, Category } from '@/types/recipe';
 
 const cat = (type: Category['type'], uid: string): Category => ({ id: `${type}-${uid}`, type, uid, title: uid });
@@ -20,6 +21,7 @@ function recipe(partial: Partial<RecipeSummary> & { id: string }): RecipeSummary
     course_categories: [],
     cuisine_categories: [],
     dietary_categories: [],
+    style_categories: [],
     season_categories: [],
     ...partial,
   };
@@ -39,6 +41,7 @@ describe('parseFilters', () => {
       course: ['main', 'side'],
       cuisine: ['cypriot'],
       dietary: [],
+      style: [],
       season: [],
       ingredient: [],
     });
@@ -112,5 +115,32 @@ describe('seasonal collections', () => {
     expect(filtersToQuery(filters)).toBe('?season=christmas');
     expect(applyFilters([...all, roasties], filters).map((r) => r.id)).toEqual(['crispy-roast-potatoes']);
     expect(applyFilters([...all, roasties], { ...filters, course: ['main'] })).toEqual([]);
+  });
+});
+
+describe('cooking styles', () => {
+  const traybake = recipe({
+    id: 'greek-chicken-traybake',
+    course_categories: [cat('course', 'main')],
+    cuisine_categories: [cat('cuisine', 'greek')],
+    style_categories: [cat('style', 'one-pot')],
+  });
+  it('filters by cooking style, and a recipe can be in several groups at once', () => {
+    const filters = parseFilters({ style: 'one-pot', course: 'main' });
+    expect(filtersToQuery(filters)).toBe('?course=main&style=one-pot');
+    expect(applyFilters([...all, traybake], filters).map((r) => r.id)).toEqual(['greek-chicken-traybake']);
+    expect(applyFilters([...all, traybake], { ...filters, cuisine: ['greek'] }).map((r) => r.id)).toEqual(['greek-chicken-traybake']);
+  });
+});
+
+describe('links to a category that moved group', () => {
+  const grouped = groupCategories([cat('style', 'one-pot'), cat('style', 'slow-cooker'), cat('cuisine', 'greek'), cat('season', 'christmas')]);
+  it('points them at its new group, keeping the other filters', () => {
+    const fixed = relocateCategoryFilters(parseFilters({ season: 'one-pot', cuisine: 'greek,slow-cooker', time: '60' }), grouped);
+    expect(fixed && filtersToQuery(fixed)).toBe('?time=60&style=slow-cooker,one-pot&cuisine=greek');
+  });
+  it('leaves correct and unknown filters alone', () => {
+    expect(relocateCategoryFilters(parseFilters({ season: 'christmas', style: 'one-pot' }), grouped)).toBeNull();
+    expect(relocateCategoryFilters(parseFilters({ season: 'no-such' }), grouped)).toBeNull();
   });
 });

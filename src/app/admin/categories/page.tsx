@@ -13,21 +13,12 @@ import { getImageUrl } from '@/lib/recipes';
 import type { Category, CategoryType } from '@/types/recipe';
 import type { CategoryUpdate } from '@/lib/supabase/services/CategoryService';
 import { TRASH_DAYS } from '@/lib/trash';
+import { CATEGORY_GROUPS, emptyGrouped } from '@/lib/categoryGroups';
 
-const TAB_CONFIG: { type: CategoryType; label: string }[] = [
-  { type: 'course', label: 'Courses' },
-  { type: 'cuisine', label: 'Cuisines' },
-  { type: 'dietary', label: 'Dietary' },
-  { type: 'season', label: 'Seasonal' },
-];
+const TAB_CONFIG = CATEGORY_GROUPS.map((g) => ({ type: g.type, label: g.plural }));
 
 export default function AdminCategoriesPage() {
-  const [categories, setCategories] = useState<Record<CategoryType, Category[]>>({
-    course: [],
-    cuisine: [],
-    dietary: [],
-    season: [],
-  });
+  const [categories, setCategories] = useState<Record<CategoryType, Category[]>>(emptyGrouped);
   const [loading, setLoading] = useState(true);
   const { addToast } = useToast();
 
@@ -42,12 +33,7 @@ export default function AdminCategoriesPage() {
       const res = await fetch('/api/category', { cache: 'no-store' });
       if (!res.ok) throw new Error('Failed to load');
       const json = await res.json();
-      setCategories({
-        course: json.data?.courses || [],
-        cuisine: json.data?.cuisines || [],
-        dietary: json.data?.dietaries || [],
-        season: json.data?.seasons || [],
-      });
+      setCategories({ ...emptyGrouped(), ...(json.data ?? {}) });
     } catch {
       addToast('Failed to load categories', 'error');
     } finally {
@@ -83,7 +69,8 @@ export default function AdminCategoriesPage() {
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-foreground">Categories</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Manage recipe categories for courses, cuisines, dietary options and seasonal collections (such as Christmas).
+          Manage recipe categories: courses, cooking styles (such as One-Pot Wonders), cuisines, dietary options and seasonal
+          collections (such as Christmas). A recipe can be in any number of categories in every group.
           Each category has its own page, the recipe list filtered to it; give it an <strong>introduction</strong> to show at the top.
           Switch on <strong>Homepage</strong> to show a category in the homepage rail; lower
           order numbers come first. Categories without a photo use their newest recipe photo.
@@ -96,7 +83,7 @@ export default function AdminCategoriesPage() {
         </p>
       </div>
 
-      <Tabs defaultValue="course">
+      <Tabs defaultValue={CATEGORY_GROUPS[0].type}>
         <TabsList className="mb-6">
           {TAB_CONFIG.map(({ type, label }) => (
             <TabsTrigger key={type} value={type}>

@@ -31,6 +31,7 @@ function recipe(id: string, course: string, opts: Partial<RecipeSummary> & { cui
     course_categories: [cat('course', course)],
     cuisine_categories: cuisine ? [cat('cuisine', cuisine)] : [],
     dietary_categories: (diet ?? []).map((d) => cat('dietary', d)),
+    style_categories: [],
     season_categories: [],
     ...rest,
   };

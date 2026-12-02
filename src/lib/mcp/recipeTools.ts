@@ -10,7 +10,8 @@ import { mcpUser } from './auth';
 import { TRASH_DAYS } from '@/lib/trash';
 import { REST_TYPES, restWhen } from '@/lib/rest';
 import { downloadPhoto, preparePhoto, storePhoto } from './photo';
-import type { Category, CategoryType, Ingredient, IngredientGroup, MethodGroup, Recipe, RecipeFormData, RecipeStatus } from '@/types/recipe';
+import type { Category, CategoryIdsKey, Ingredient, IngredientGroup, MethodGroup, Recipe, RecipeFormData, RecipeStatus } from '@/types/recipe';
+import { CATEGORY_GROUPS, CATEGORY_TYPES, emptyCategoryIds, groupLabel, idsKey, listKey } from '@/lib/categoryGroups';
 
 /**
  * The tools ChatGPT and Claude can use on the recipes: search, read, edit,
@@ -30,6 +31,7 @@ export const MCP_INSTRUCTIONS = `Lemon Squeezy is a UK recipe website. These too
 - Describe each change in update_recipe's summary, in a few words; it's shown in the History.
 - New recipes from create_recipe are drafts. Publish one with set_recipe_status only when asked to; archive takes a recipe off the site without deleting it.
 - delete_recipe moves a recipe to the Trash, where it can be restored in the admin for ${TRASH_DAYS} days; prefer archiving unless the person wants it deleted.
+- Categories come in groups: course, style (cooking style: One-Pot Wonders for one-pot, one-pan and traybake dishes; Slow cooker; Air fryer), cuisine, dietary and season. A recipe can be in several categories in every group, e.g. a Greek chicken traybake is course Main, cuisine Greek and style One-Pot Wonders. In update_recipe, send only the groups you're changing; the others stay as they are.
 - Seasonal collections (e.g. Christmas) are categories of type season, each with its own page and introduction. Create or edit one with save_seasonal_category, and add recipes to it with update_recipe's categories.season: send only season, so the recipe's other categories stay as they are. Course, cuisine and dietary categories are managed in the admin.
 - set_recipe_photo makes a photo the recipe's main image, replacing any photo it has (the old one stays in the History). In ChatGPT, pass the photo the person attached in the chat as photo; otherwise pass a public https image link as image_url. Only use a photo the person gives you.
 - Emptying the Trash, and focal points of photos, are done in the admin, not here.`;
@@ -53,6 +55,7 @@ const categoriesSchema = z
     course: z.array(z.string()).optional(),
     cuisine: z.array(z.string()).optional(),
     dietary: z.array(z.string()).optional(),
+    style: z.array(z.string()).optional().describe('Cooking styles, e.g. ["One-Pot Wonders"] or ["Slow cooker"]'),
     season: z.array(z.string()).optional().describe('Seasonal collections, e.g. ["Christmas"]'),
   })
   .describe('Category titles or uids from list_categories (a page_label works too). Each type you send replaces that type only: send just season to change seasonal collections and leave course, cuisine and dietary as they are');
@@ -177,12 +180,7 @@ function forChat(recipe: Recipe, origin: string) {
     serving_suggestions: recipe.serving_suggestions,
     tips: recipe.tips,
     inspiration: recipe.inspiration,
-    categories: {
-      course: recipe.course_categories.map((c) => c.title),
-      cuisine: recipe.cuisine_categories.map((c) => c.title),
-      dietary: recipe.dietary_categories.map((c) => c.title),
-      season: recipe.season_categories.map((c) => c.title),
-    },
+    categories: Object.fromEntries(CATEGORY_TYPES.map((t) => [t, recipe[listKey(t)].map((c) => c.title)])),
     accompanying_recipes: recipe.accompanying_recipes.map((r) => ({ uid: r.uid, title: r.title, status: r.status })),
     has_photo: !!recipe.feature_image_path,
     published_at: recipe.published_at,
@@ -198,29 +196,24 @@ async function findRecipe(ref: string, client: SupabaseClient): Promise<Recipe |
 /** Category titles or uids → ids, or an error naming the valid ones */
 async function resolveCategories(
   wanted: NonNullable<RecipeChanges['categories']>,
-  current: Pick<RecipeFormData, 'course_category_ids' | 'cuisine_category_ids' | 'dietary_category_ids' | 'season_category_ids'>,
+  current: Pick<RecipeFormData, CategoryIdsKey>,
   client: SupabaseClient
 ): Promise<{ ids: typeof current } | { error: string }> {
   const all = await CategoryService.getAllGrouped(client);
   if (!all.success || !all.data) return { error: 'Could not load the categories' };
-  const byType: Record<CategoryType, Category[]> = {
-    course: all.data.courses,
-    cuisine: all.data.cuisines,
-    dietary: all.data.dietaries,
-    season: all.data.seasons,
-  };
+  const byType = all.data;
   const ids = { ...current };
-  for (const type of ['course', 'cuisine', 'dietary', 'season'] as const) {
+  for (const type of CATEGORY_TYPES) {
     const names = wanted[type];
     if (!names) continue;
     const found: string[] = [];
     for (const name of names) {
       const n = name.trim().toLowerCase();
       const cat = byType[type].find((c) => c.uid === n || c.title.toLowerCase() === n || c.page_label?.toLowerCase() === n);
-      if (!cat) return { error: `No ${type} category "${name}". Choose from: ${byType[type].map((c) => c.title).join(', ')}` };
+      if (!cat) return { error: `No ${groupLabel(type).toLowerCase()} category "${name}". Choose from: ${byType[type].map((c) => c.title).join(', ') || 'none yet'}` };
       found.push(cat.id);
     }
-    ids[`${type}_category_ids`] = [...new Set(found)];
+    ids[idsKey(type)] = [...new Set(found)];
   }
   return { ids };
 }
@@ -353,7 +346,7 @@ export function registerRecipeTools(server: McpServer) {
     {
       title: 'List categories',
       description:
-        'The course, cuisine, dietary and seasonal (e.g. Christmas) categories recipes can be filed under, with each one\'s page link. A page_label is the name shown on recipe pages instead of the title (e.g. Cypriot shows as "From a Cypriot kitchen"); either name can be used. intro is the introduction at the top of the category\'s page.',
+        'The categories recipes can be filed under, by group: course, style (cooking style, e.g. One-Pot Wonders, Slow cooker), cuisine, dietary and season (seasonal, e.g. Christmas), with each one\'s page link. A page_label is the name shown on recipe pages instead of the title (e.g. Cypriot shows as "From a Cypriot kitchen"); either name can be used. intro is the introduction at the top of the category\'s page.',
       inputSchema: z.object({}),
       annotations: readOnly,
       _meta,
@@ -370,12 +363,7 @@ export function registerRecipeTools(server: McpServer) {
           ...(c.page_label ? { page_label: c.page_label } : {}),
           ...(c.intro?.trim() ? { intro: c.intro.trim() } : {}),
         }));
-      return text({
-        course: list(result.data.courses),
-        cuisine: list(result.data.cuisines),
-        dietary: list(result.data.dietaries),
-        season: list(result.data.seasons),
-      });
+      return text(Object.fromEntries(CATEGORY_GROUPS.map((g) => [g.type, { name: g.label, categories: list(result.data![g.type]) }])));
     }
   );
 
@@ -458,10 +446,7 @@ export function registerRecipeTools(server: McpServer) {
         tips: '',
         inspiration: '',
         status: 'draft',
-        course_category_ids: [],
-        cuisine_category_ids: [],
-        dietary_category_ids: [],
-        season_category_ids: [],
+        ...emptyCategoryIds(),
         accompanying_recipe_ids: [],
       };
       if (!blank.uid) return fail('The title needs some letters or numbers');
@@ -547,9 +532,9 @@ export function registerRecipeTools(server: McpServer) {
       const all = await CategoryService.getAllGrouped(reader());
       if (!all.success || !all.data) return fail('Could not load the categories');
       const n = category.trim().toLowerCase();
-      const existing = all.data.seasons.find((c) => c.uid === n || c.title.toLowerCase() === n);
+      const existing = all.data.season.find((c) => c.uid === n || c.title.toLowerCase() === n);
       if (!existing) {
-        return fail(`No seasonal collection "${category}". Seasonal collections: ${all.data.seasons.map((c) => c.title).join(', ') || 'none yet'}.`);
+        return fail(`No seasonal collection "${category}". Seasonal collections: ${all.data.season.map((c) => c.title).join(', ') || 'none yet'}.`);
       }
       if (title === undefined && intro === undefined) return fail('Send a new title or intro to change.');
       const updated = await CategoryService.updateCategory(admin, existing.id, {

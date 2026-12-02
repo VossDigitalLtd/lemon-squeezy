@@ -104,9 +104,8 @@ export default function AdminDashboard() {
 
     getJson('/api/category').then((json) => {
       if (!json?.data) return setCategoryCount(null);
-      setCategoryCount(
-        (json.data.courses?.length || 0) + (json.data.cuisines?.length || 0) + (json.data.dietaries?.length || 0)
-      );
+      // Every group (course, cooking style, cuisine, dietary, seasonal)
+      setCategoryCount(Object.values(json.data as Record<string, unknown[]>).reduce((n, list) => n + (list?.length || 0), 0));
     });
   }, []);
 

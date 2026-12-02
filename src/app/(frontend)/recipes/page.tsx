@@ -1,8 +1,10 @@
 import { createClient, getUserId } from '@/lib/supabase/server';
 import { RecipeService, CategoryService, FavouriteService, IngredientService } from '@/lib/supabase/services';
-import { parseFilters, filtersToQuery } from '@/lib/recipeFilters';
+import { parseFilters, filtersToQuery, relocateCategoryFilters } from '@/lib/recipeFilters';
+import { redirect } from 'next/navigation';
 import RecipeListClient from './RecipeListClient';
 import type { Metadata } from 'next';
+import { emptyGrouped } from '@/lib/categoryGroups';
 
 export const metadata: Metadata = {
   title: 'Recipes',
@@ -30,13 +32,19 @@ export default async function RecipesPage({ searchParams }: PageProps) {
 
   const favouriteIds = favResult?.success ? favResult.data! : [];
 
+  // A category that has moved group (e.g. ?season=one-pot → ?style=one-pot): send old links to its new address
+  if (categoriesResult.success) {
+    const relocated = relocateCategoryFilters(parseFilters(params), categoriesResult.data!);
+    if (relocated) redirect(`/recipes${filtersToQuery(relocated)}`);
+  }
+
   return (
     <div className="mx-auto max-w-7xl px-4 pt-10 sm:px-8">
       {/* Remount when a link changes the filters (e.g. header "Quick meals" while on this page) */}
       <RecipeListClient
         key={filtersToQuery(parseFilters(params))}
         initialRecipes={recipesResult.success ? recipesResult.data! : []}
-        categories={categoriesResult.success ? categoriesResult.data! : { courses: [], cuisines: [], dietaries: [], seasons: [] }}
+        categories={categoriesResult.success ? categoriesResult.data! : emptyGrouped()}
         favouriteIds={favouriteIds}
         isLoggedIn={!!userId}
         initialFilters={parseFilters(params)}

@@ -1,7 +1,7 @@
 /**
  * CategoryService - Recipe category management
  *
- * Manages course, cuisine, dietary and seasonal categories for recipes.
+ * Manages recipe categories in every group (see lib/categoryGroups.ts).
  * Public read, admin writes via service role (RLS).
  *
  * Usage:
@@ -14,7 +14,8 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { BaseQueryService } from '../core/BaseQueryService';
 import type { ServiceResponse } from '@/types';
-import type { Category, CategoryType } from '@/types/recipe';
+import type { Category, CategoryType, GroupedCategories } from '@/types/recipe';
+import { groupCategories } from '@/lib/categoryGroups';
 
 interface CategoryInput {
   type: CategoryType;
@@ -51,9 +52,7 @@ class CategoryServiceClass extends BaseQueryService {
   /**
    * Get all categories grouped by type
    */
-  async getAllGrouped(
-    supabase: SupabaseClient
-  ): Promise<ServiceResponse<{ courses: Category[]; cuisines: Category[]; dietaries: Category[]; seasons: Category[] }>> {
+  async getAllGrouped(supabase: SupabaseClient): Promise<ServiceResponse<GroupedCategories>> {
     try {
       const { data, error } = await supabase
         .from('categories')
@@ -62,17 +61,7 @@ class CategoryServiceClass extends BaseQueryService {
 
       if (error) throw error;
 
-      const categories = (data || []) as Category[];
-
-      return {
-        success: true,
-        data: {
-          courses: categories.filter((c) => c.type === 'course'),
-          cuisines: categories.filter((c) => c.type === 'cuisine'),
-          dietaries: categories.filter((c) => c.type === 'dietary'),
-          seasons: categories.filter((c) => c.type === 'season'),
-        },
-      };
+      return { success: true, data: groupCategories((data || []) as Category[]) };
     } catch (error) {
       console.error('[CategoryService] getAllGrouped error:', error);
       return { success: false, error: 'Failed to load categories' };

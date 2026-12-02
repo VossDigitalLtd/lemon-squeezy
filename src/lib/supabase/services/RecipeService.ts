@@ -27,8 +27,12 @@ import type {
   RecipeSummary,
   RecipeFormData,
   Category,
+  CategoryIdsKey,
+  CategoryListKey,
+  CategoryType,
   RecipeStatus,
 } from '@/types/recipe';
+import { CATEGORY_TYPES, groupCategories, idsKey, listKey } from '@/lib/categoryGroups';
 
 // Select strings for Supabase queries
 export const RECIPE_SUMMARY_SELECT = `
@@ -97,6 +101,26 @@ const isLive = <T extends { deleted_at?: string | null }>(row: T | null): row is
 /**
  * Transform raw Supabase join data into flat Recipe/RecipeSummary types
  */
+/**
+ * The form's category ids (by group) and accompanying recipes, apart from
+ * the recipe's own columns. A group whose ids are missing (a History version
+ * from before the group existed) comes back undefined: its categories are kept.
+ */
+function splitFormData(formData: RecipeFormData) {
+  const rest: Record<string, unknown> = { ...formData };
+  const categoryIds: Partial<Record<CategoryType, string[]>> = {};
+  for (const t of CATEGORY_TYPES) {
+    categoryIds[t] = rest[idsKey(t)] as string[] | undefined;
+    delete rest[idsKey(t)];
+  }
+  delete rest.accompanying_recipe_ids;
+  return {
+    categoryIds,
+    accompanying_recipe_ids: formData.accompanying_recipe_ids ?? [],
+    rest: rest as Omit<RecipeFormData, CategoryIdsKey | 'accompanying_recipe_ids'>,
+  };
+}
+
 function transformCategories(row: RawRecipeRow) {
   const cats = (row.recipe_categories || [])
     .map((rc) => rc.category)
@@ -105,12 +129,8 @@ function transformCategories(row: RawRecipeRow) {
       void _trashed;
       return c;
     });
-  return {
-    course_categories: cats.filter((c) => c.type === 'course'),
-    cuisine_categories: cats.filter((c) => c.type === 'cuisine'),
-    dietary_categories: cats.filter((c) => c.type === 'dietary'),
-    season_categories: cats.filter((c) => c.type === 'season'),
-  };
+  const grouped = groupCategories(cats);
+  return Object.fromEntries(CATEGORY_TYPES.map((t) => [listKey(t), grouped[t]])) as Record<CategoryListKey, Category[]>;
 }
 
 export function toRecipeSummary(row: RawRecipeRow): RecipeSummary {
@@ -398,14 +418,7 @@ class RecipeServiceClass extends BaseQueryService {
     formData: RecipeFormData
   ): Promise<ServiceResponse<Recipe>> {
     try {
-      const {
-        course_category_ids,
-        cuisine_category_ids,
-        dietary_category_ids,
-        season_category_ids,
-        accompanying_recipe_ids,
-        ...rest
-      } = formData;
+      const { categoryIds, accompanying_recipe_ids, rest } = splitFormData(formData);
       const recipeData = {
         ...rest,
         rest_periods: cleanRestPeriods(rest.rest_periods),
@@ -433,13 +446,7 @@ class RecipeServiceClass extends BaseQueryService {
 
       // Insert junction rows
       await this._syncIngredients(supabase, recipeId, recipeData.ingredient_groups);
-      await this._syncJunctions(supabase, recipeId, {
-        course_category_ids,
-        cuisine_category_ids,
-        dietary_category_ids,
-        season_category_ids,
-        accompanying_recipe_ids,
-      });
+      await this._syncJunctions(supabase, recipeId, categoryIds, accompanying_recipe_ids);
 
       this.invalidateCache();
 
@@ -469,14 +476,7 @@ class RecipeServiceClass extends BaseQueryService {
         }
       }
 
-      const {
-        course_category_ids,
-        cuisine_category_ids,
-        dietary_category_ids,
-        season_category_ids,
-        accompanying_recipe_ids,
-        ...rest
-      } = formData;
+      const { categoryIds, accompanying_recipe_ids, rest } = splitFormData(formData);
       const recipeData = {
         ...rest,
         rest_periods: cleanRestPeriods(rest.rest_periods),
@@ -501,13 +501,7 @@ class RecipeServiceClass extends BaseQueryService {
 
       // Replace junction rows
       await this._syncIngredients(supabase, id, recipeData.ingredient_groups);
-      await this._syncJunctions(supabase, id, {
-        course_category_ids,
-        cuisine_category_ids,
-        dietary_category_ids,
-        season_category_ids,
-        accompanying_recipe_ids,
-      });
+      await this._syncJunctions(supabase, id, categoryIds, accompanying_recipe_ids);
 
       this.invalidateCache();
 
@@ -586,12 +580,8 @@ class RecipeServiceClass extends BaseQueryService {
     if (!revision.success || !revision.data) return { success: false, error: revision.error };
     const snapshot = revision.data.snapshot;
 
-    const categoryIds = [
-      ...snapshot.course_category_ids,
-      ...snapshot.cuisine_category_ids,
-      ...snapshot.dietary_category_ids,
-      ...(snapshot.season_category_ids ?? []),
-    ];
+    // Older versions may lack a group's ids (it didn't exist yet): left out, so that group is kept
+    const categoryIds = CATEGORY_TYPES.flatMap((t) => (snapshot[idsKey(t)] as string[] | undefined) ?? []);
     const [{ data: cats }, { data: recipes }] = await Promise.all([
       categoryIds.length ? supabase.from('categories').select('id').in('id', categoryIds) : { data: [] },
       snapshot.accompanying_recipe_ids.length
@@ -607,23 +597,23 @@ class RecipeServiceClass extends BaseQueryService {
       recipeId,
       {
         ...snapshot,
-        course_category_ids: snapshot.course_category_ids.filter((id) => liveCats.has(id)),
-        cuisine_category_ids: snapshot.cuisine_category_ids.filter((id) => liveCats.has(id)),
-        dietary_category_ids: snapshot.dietary_category_ids.filter((id) => liveCats.has(id)),
-        season_category_ids: snapshot.season_category_ids?.filter((id) => liveCats.has(id)),
+        ...Object.fromEntries(
+          CATEGORY_TYPES.map((t) => [idsKey(t), (snapshot[idsKey(t)] as string[] | undefined)?.filter((id) => liveCats.has(id))])
+        ),
         accompanying_recipe_ids: snapshot.accompanying_recipe_ids.filter((id) => liveRecipes.has(id)),
       },
       { source: 'admin', userId, summary: `Restored the version from ${when}` }
     );
   }
 
-  /** The seasonal collections a recipe is in now */
-  private async _seasonCategoryIds(supabase: SupabaseClient, recipeId: string): Promise<string[]> {
+  /** The ids of a recipe's current categories in the given groups */
+  private async _currentCategoryIds(supabase: SupabaseClient, recipeId: string, types: CategoryType[]): Promise<string[]> {
+    if (types.length === 0) return [];
     const { data } = await supabase
       .from('recipe_categories')
       .select('category_id, category:categories!inner(type)')
       .eq('recipe_id', recipeId)
-      .eq('category.type', 'season');
+      .in('category.type', types);
     return (data || []).map((r) => r.category_id as string);
   }
 
@@ -638,16 +628,15 @@ class RecipeServiceClass extends BaseQueryService {
   private async _syncJunctions(
     supabase: SupabaseClient,
     recipeId: string,
-    ids: {
-      course_category_ids: string[];
-      cuisine_category_ids: string[];
-      dietary_category_ids: string[];
-      /** Omitted: keep the recipe's current seasonal collections */
-      season_category_ids?: string[];
-      accompanying_recipe_ids: string[];
-    }
+    /** Per group; a group left out (undefined) keeps the recipe's current categories in it */
+    categoryIds: Partial<Record<CategoryType, string[]>>,
+    accompanying_recipe_ids: string[]
   ): Promise<void> {
-    const seasonIds = ids.season_category_ids ?? (await this._seasonCategoryIds(supabase, recipeId));
+    const kept = await this._currentCategoryIds(
+      supabase,
+      recipeId,
+      CATEGORY_TYPES.filter((t) => categoryIds[t] === undefined)
+    );
 
     // Links to trashed categories and recipes aren't in the form (it can't see
     // them), so leave those rows alone; restoring the item brings them back.
@@ -663,12 +652,7 @@ class RecipeServiceClass extends BaseQueryService {
     if (keepCats.length) catDelete = catDelete.not('category_id', 'in', `(${keepCats.join(',')})`);
     await catDelete;
 
-    const allCategoryIds = [
-      ...ids.course_category_ids,
-      ...ids.cuisine_category_ids,
-      ...ids.dietary_category_ids,
-      ...seasonIds,
-    ];
+    const allCategoryIds = [...new Set([...CATEGORY_TYPES.flatMap((t) => categoryIds[t] ?? []), ...kept])];
 
     if (allCategoryIds.length > 0) {
       await supabase.from('recipe_categories').insert(
@@ -681,9 +665,9 @@ class RecipeServiceClass extends BaseQueryService {
     if (keepRecipes.length) accDelete = accDelete.not('accompanying_id', 'in', `(${keepRecipes.join(',')})`);
     await accDelete;
 
-    if (ids.accompanying_recipe_ids.length > 0) {
+    if (accompanying_recipe_ids.length > 0) {
       await supabase.from('recipe_accompanying').insert(
-        ids.accompanying_recipe_ids.map((accompanyingId) => ({
+        accompanying_recipe_ids.map((accompanyingId) => ({
           recipe_id: recipeId,
           accompanying_id: accompanyingId,
         }))

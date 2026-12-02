@@ -28,15 +28,16 @@ import {
 } from '@/lib/mealPicker';
 import { whatWeHavingQuery, DEFAULT_SHAPE, type PickMode, type WhatWeHavingState } from '@/lib/whatWeHavingUrl';
 import { cn } from '@/utils/cn';
-import type { Category, RecipeSummary } from '@/types/recipe';
+import type { RecipeSummary } from '@/types/recipe';
 import { TotalTime } from '@/components/recipe/TotalTime';
+import type { GroupedCategories } from '@/types/recipe';
 
 const TIMES = [15, 30, 45, 60] as const;
 const TIME_LABELS: Record<number, string> = { 15: '15 min', 30: '30 min', 45: '45 min', 60: '1 hour' };
 
 interface Props {
   recipes: RecipeSummary[];
-  categories: { courses: Category[]; cuisines: Category[]; dietaries: Category[] };
+  categories: GroupedCategories;
   pairingRows: { recipe_id: string; accompanying_id: string }[];
   favouriteIds: string[];
   isLoggedIn: boolean;
@@ -274,12 +275,12 @@ export default function WhatWeHavingClient({ recipes, categories, pairingRows, f
                 </div>
               </OptionGroup>
             ) : (
-              categories.courses.length > 0 && (
+              categories.course.length > 0 && (
                 <OptionGroup label="Course">
                   <Chip active={filters.course.length === 0} onClick={() => setFilters((f) => ({ ...f, course: [] }))}>
                     Anything
                   </Chip>
-                  {categories.courses.map((c) => (
+                  {categories.course.map((c) => (
                     <Chip key={c.id} active={filters.course.includes(c.uid)} onClick={() => toggleIn('course', c.uid)}>
                       {c.title}
                     </Chip>
@@ -300,9 +301,9 @@ export default function WhatWeHavingClient({ recipes, categories, pairingRows, f
               ))}
             </OptionGroup>
 
-            {categories.cuisines.length > 0 && (
+            {categories.cuisine.length > 0 && (
               <OptionGroup label="Cuisine">
-                {categories.cuisines.map((c) => (
+                {categories.cuisine.map((c) => (
                   <Chip key={c.id} active={filters.cuisine.includes(c.uid)} onClick={() => toggleIn('cuisine', c.uid)}>
                     {c.title}
                   </Chip>
@@ -310,9 +311,9 @@ export default function WhatWeHavingClient({ recipes, categories, pairingRows, f
               </OptionGroup>
             )}
 
-            {categories.dietaries.length > 0 && (
+            {categories.dietary.length > 0 && (
               <OptionGroup label="Dietary">
-                {categories.dietaries.map((c) => (
+                {categories.dietary.map((c) => (
                   <Chip key={c.id} active={filters.dietary.includes(c.uid)} onClick={() => toggleIn('dietary', c.uid)}>
                     {c.title}
                   </Chip>

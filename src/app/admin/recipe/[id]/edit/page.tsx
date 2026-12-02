@@ -7,17 +7,14 @@ import { ExternalLink } from 'lucide-react';
 import RecipeForm from '@/components/admin/RecipeForm';
 import { RecipeHistory } from '@/components/admin/RecipeHistory';
 import { useToast } from '@/lib/toast/context';
-import type { Recipe, Category } from '@/types/recipe';
+import type { Recipe, GroupedCategories } from '@/types/recipe';
+import { emptyGrouped } from '@/lib/categoryGroups';
 
 export default function EditRecipePage() {
   const { id } = useParams<{ id: string }>();
   const { addToast } = useToast();
   const [recipe, setRecipe] = useState<Recipe | null>(null);
-  const [categories, setCategories] = useState<{
-    courses: Category[];
-    cuisines: Category[];
-    dietaries: Category[];
-  } | null>(null);
+  const [categories, setCategories] = useState<GroupedCategories | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -32,7 +29,7 @@ export default function EditRecipePage() {
           return;
         }
         setRecipe(recipeJson.data);
-        setCategories(catJson.data || { courses: [], cuisines: [], dietaries: [] });
+        setCategories(catJson.data || emptyGrouped());
       })
       .catch(() => {
         setError('Failed to load recipe');

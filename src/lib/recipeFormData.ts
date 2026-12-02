@@ -1,4 +1,5 @@
 import type { Recipe, RecipeFormData } from '@/types/recipe';
+import { categoryIdsOf } from '@/lib/categoryGroups';
 
 /**
  * A saved recipe in the shape the save takes (RecipeFormData). Used to fill
@@ -28,10 +29,7 @@ export function recipeToFormData(recipe: Recipe): RecipeFormData {
     inspiration: recipe.inspiration,
     status: recipe.status,
     published_at: recipe.published_at || undefined,
-    course_category_ids: recipe.course_categories.map((c) => c.id),
-    cuisine_category_ids: recipe.cuisine_categories.map((c) => c.id),
-    dietary_category_ids: recipe.dietary_categories.map((c) => c.id),
-    season_category_ids: recipe.season_categories.map((c) => c.id),
+    ...categoryIdsOf(recipe),
     accompanying_recipe_ids: recipe.accompanying_recipes.map((r) => r.id),
   };
 }

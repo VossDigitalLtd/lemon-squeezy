@@ -141,14 +141,15 @@ export default async function HomePage() {
       {/* ── Categories ── */}
       {homeCategories.length > 0 && (
         <Section title="What are you in the mood for?" more={{ href: '/recipes', label: 'All recipes' }}>
-          <div className="-mx-4 flex gap-6 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0 xl:justify-between xl:overflow-visible">
+          {/* Spread across the row when they fit; scroll sideways when there are more than fit */}
+          <div className="-mx-4 flex snap-x gap-6 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0 xl:justify-between">
             {homeCategories.map((cat) => {
               const img = getImageUrl(cat.image_path ?? null);
               return (
                 <Link
                   key={cat.id}
                   href={`/recipes?${cat.type}=${cat.uid}`}
-                  className="group grid w-26 flex-shrink-0 justify-items-center gap-2.5 text-center text-[0.9375rem] font-medium"
+                  className="group grid w-26 flex-shrink-0 snap-start justify-items-center gap-2.5 text-center text-[0.9375rem] font-medium"
                 >
                   <span className="block size-26 rounded-full border-2 border-transparent p-1 transition-colors group-hover:border-primary">
                     <span className="relative block size-full overflow-hidden rounded-full bg-muted">

@@ -44,7 +44,8 @@ import type {
   Recipe,
   RecipeFormData,
   Category,
-  CategoryType,
+  CategoryIdsKey,
+  GroupedCategories,
   Ingredient,
   IngredientGroup,
   LibraryIngredient,
@@ -57,6 +58,7 @@ import { MethodCheckPanel } from '@/components/admin/MethodCheckPanel';
 import { FocalPointPicker } from '@/components/admin/FocalPointPicker';
 import { EMPTY_METHOD_LINKS } from '@/lib/methodLinks';
 import { recipeToFormData } from '@/lib/recipeFormData';
+import { CATEGORY_GROUPS, emptyCategoryIds, idsKey } from '@/lib/categoryGroups';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -93,10 +95,7 @@ function emptyFormData(): RecipeFormData {
     tips: '',
     inspiration: '',
     status: 'published',
-    course_category_ids: [],
-    cuisine_category_ids: [],
-    dietary_category_ids: [],
-    season_category_ids: [],
+    ...emptyCategoryIds(),
     accompanying_recipe_ids: [],
   };
 }
@@ -120,13 +119,7 @@ function recipeToEditorData(recipe: Recipe): RecipeFormData {
 
 interface RecipeFormProps {
   recipe?: Recipe;
-  categories: {
-    courses: Category[];
-    cuisines: Category[];
-    dietaries: Category[];
-    /** Seasonal collections, e.g. Christmas */
-    seasons?: Category[];
-  };
+  categories: GroupedCategories;
 }
 
 // ─── Form Component ──────────────────────────────────────────────────────────
@@ -369,7 +362,7 @@ export default function RecipeForm({ recipe, categories }: RecipeFormProps) {
 
   // ── Category toggles ──
 
-  function toggleCategory(key: 'course_category_ids' | 'cuisine_category_ids' | 'dietary_category_ids' | 'season_category_ids', id: string) {
+  function toggleCategory(key: CategoryIdsKey, id: string) {
     setForm((prev) => {
       const ids = prev[key] ?? [];
       return {
@@ -857,30 +850,15 @@ export default function RecipeForm({ recipe, categories }: RecipeFormProps) {
 
       {/* ── Categories ── */}
       <Section title="Categories">
-        <CategoryPicker
-          label="Course"
-          categories={categories.courses}
-          selectedIds={form.course_category_ids}
-          onToggle={(id) => toggleCategory('course_category_ids', id)}
-        />
-        <CategoryPicker
-          label="Cuisine"
-          categories={categories.cuisines}
-          selectedIds={form.cuisine_category_ids}
-          onToggle={(id) => toggleCategory('cuisine_category_ids', id)}
-        />
-        <CategoryPicker
-          label="Dietary"
-          categories={categories.dietaries}
-          selectedIds={form.dietary_category_ids}
-          onToggle={(id) => toggleCategory('dietary_category_ids', id)}
-        />
-        <CategoryPicker
-          label="Seasonal"
-          categories={categories.seasons ?? []}
-          selectedIds={form.season_category_ids ?? []}
-          onToggle={(id) => toggleCategory('season_category_ids', id)}
-        />
+        {CATEGORY_GROUPS.map((g) => (
+          <CategoryPicker
+            key={g.type}
+            label={g.label}
+            categories={categories[g.type] ?? []}
+            selectedIds={form[idsKey(g.type)] ?? []}
+            onToggle={(id) => toggleCategory(idsKey(g.type), id)}
+          />
+        ))}
       </Section>
 
       {/* ── Accompanying Recipes ── */}

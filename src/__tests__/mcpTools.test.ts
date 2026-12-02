@@ -31,6 +31,8 @@ const recipe: RecipeFormData = {
   course_category_ids: ['main'],
   cuisine_category_ids: [],
   dietary_category_ids: [],
+  style_category_ids: [],
+  season_category_ids: [],
   accompanying_recipe_ids: ['bread'],
 };
 

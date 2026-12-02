@@ -4,8 +4,20 @@ import type { MethodLinks } from '@/lib/methodLinks';
 
 // ─── Category ────────────────────────────────────────────────────────────────
 
-/** season: seasonal collections such as Christmas */
-export type CategoryType = 'course' | 'cuisine' | 'dietary' | 'season';
+/**
+ * The category groups. The list, their names and order live in
+ * lib/categoryGroups.ts; adding a group means adding it there and here.
+ *   style:  cooking style (One-Pot Wonders, Slow cooker, Air fryer)
+ *   season: seasonal collections (Christmas)
+ */
+export type CategoryType = 'course' | 'cuisine' | 'dietary' | 'style' | 'season';
+
+/** A recipe's categories of one group, e.g. "course_categories" */
+export type CategoryListKey = `${CategoryType}_categories`;
+/** The form field holding one group's category ids, e.g. "course_category_ids" */
+export type CategoryIdsKey = `${CategoryType}_category_ids`;
+/** Every category, by group */
+export type GroupedCategories = Record<CategoryType, Category[]>;
 
 export interface Category {
   id: string;
@@ -106,6 +118,7 @@ export interface Recipe {
   course_categories: Category[];
   cuisine_categories: Category[];
   dietary_categories: Category[];
+  style_categories: Category[];
   season_categories: Category[];
   accompanying_recipes: RecipeSummary[];
   created_at: string;
@@ -133,6 +146,7 @@ export interface RecipeSummary {
   course_categories: Category[];
   cuisine_categories: Category[];
   dietary_categories: Category[];
+  style_categories: Category[];
   season_categories: Category[];
   /** Library ingredients used (for filtering by ingredient) */
   ingredient_ids?: string[];
@@ -169,7 +183,11 @@ export interface RecipeFormData {
   course_category_ids: string[];
   cuisine_category_ids: string[];
   dietary_category_ids: string[];
-  /** Omitted (older History versions): the recipe's seasonal collections are left as they are */
-  season_category_ids?: string[];
+  /**
+   * Versions saved in the History before a group existed have no ids for
+   * it; restoring one leaves that group's categories as they are.
+   */
+  style_category_ids: string[];
+  season_category_ids: string[];
   accompanying_recipe_ids: string[];
 }

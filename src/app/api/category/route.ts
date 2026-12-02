@@ -3,8 +3,9 @@ import { CategoryService } from '@/lib/supabase/services';
 import { ok, apiError } from '@/lib/api/response';
 import { requireStaff } from '@/lib/auth/requireStaff';
 import type { CategoryType } from '@/types/recipe';
+import { CATEGORY_TYPES } from '@/lib/categoryGroups';
 
-const VALID_TYPES: CategoryType[] = ['course', 'cuisine', 'dietary', 'season'];
+const VALID_TYPES: CategoryType[] = CATEGORY_TYPES;
 
 /** GET /api/category — get all categories grouped by type */
 export async function GET() {

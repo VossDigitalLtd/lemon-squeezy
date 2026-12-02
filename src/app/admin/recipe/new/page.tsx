@@ -2,20 +2,17 @@
 
 import { useEffect, useState } from 'react';
 import RecipeForm from '@/components/admin/RecipeForm';
-import type { Category } from '@/types/recipe';
+import type { GroupedCategories } from '@/types/recipe';
+import { emptyGrouped } from '@/lib/categoryGroups';
 
 export default function NewRecipePage() {
-  const [categories, setCategories] = useState<{
-    courses: Category[];
-    cuisines: Category[];
-    dietaries: Category[];
-  } | null>(null);
+  const [categories, setCategories] = useState<GroupedCategories | null>(null);
 
   useEffect(() => {
     fetch('/api/category', { cache: 'no-store' })
       .then((r) => r.json())
       .then((json) => setCategories(json.data))
-      .catch(() => setCategories({ courses: [], cuisines: [], dietaries: [] }));
+      .catch(() => setCategories(emptyGrouped()));
   }, []);
 
   if (!categories) {

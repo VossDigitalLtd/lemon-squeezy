@@ -17,6 +17,7 @@ import { RecipeTimes, RecipeFact } from '@/components/recipe/RecipeTimes';
 import { cn } from '@/utils/cn';
 import type { Metadata } from 'next';
 import type { Recipe } from '@/types/recipe';
+import { allCategoriesOf } from '@/lib/categoryGroups';
 
 interface PageProps {
   params: Promise<{ uid: string }>;
@@ -66,12 +67,7 @@ export default async function RecipePage({ params }: PageProps) {
 
   const recipe = result.data;
   const imageUrl = getImageUrl(recipe.feature_image_path);
-  const allCategories = [
-    ...recipe.course_categories,
-    ...recipe.cuisine_categories,
-    ...recipe.dietary_categories,
-    ...recipe.season_categories,
-  ];
+  const allCategories = allCategoriesOf(recipe);
   const course = recipe.course_categories[0];
   // Staff can open unpublished recipes; visitors only ever get published ones
   const pairs = recipe.accompanying_recipes.filter((r) => r.status === 'published');

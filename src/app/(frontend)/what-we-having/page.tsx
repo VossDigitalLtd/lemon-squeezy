@@ -3,6 +3,7 @@ import { RecipeService, CategoryService, FavouriteService } from '@/lib/supabase
 import { parseWhatWeHaving } from '@/lib/whatWeHavingUrl';
 import WhatWeHavingClient from './WhatWeHavingClient';
 import type { Metadata } from 'next';
+import { emptyGrouped } from '@/lib/categoryGroups';
 
 export const metadata: Metadata = {
   title: 'What We Having?',
@@ -28,7 +29,7 @@ export default async function WhatWeHavingPage({ searchParams }: PageProps) {
   return (
     <WhatWeHavingClient
       recipes={recipesResult.success ? recipesResult.data! : []}
-      categories={categoriesResult.success ? categoriesResult.data! : { courses: [], cuisines: [], dietaries: [] }}
+      categories={categoriesResult.success ? categoriesResult.data! : emptyGrouped()}
       pairingRows={pairingsResult.success ? pairingsResult.data! : []}
       favouriteIds={favResult?.success ? favResult.data! : []}
       isLoggedIn={!!userId}
